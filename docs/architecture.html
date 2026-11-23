@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Échecs multi-agent : architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Plan : page de soutenance, deux schémas pleine largeur, un code couleur par type de lien */
+  --paper: #f3f4f6;
+  --surface: #ffffff;
+  --ink: #161a21;
+  --muted: #5d6573;
+  --line: #c6ccd5;
+  --accent: #2b55c9;   /* messages entre agents */
+  --outil: #0b7f63;    /* appels d'outils sur la partie */
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111419; --surface: #1a1e25; --ink: #e6e9ee; --muted: #98a1b0;
+    --line: #3a414c; --accent: #7f9dff; --outil: #39c39a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111419; --surface: #1a1e25; --ink: #e6e9ee; --muted: #98a1b0;
+  --line: #3a414c; --accent: #7f9dff; --outil: #39c39a; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: var(--body); font-size: 16px; line-height: 1.55;
+}
+main { max-width: 1180px; margin: 0 auto; padding: 40px 20px 64px; display: grid; gap: 44px; }
+header { display: grid; gap: 6px; }
+h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: 2.1rem; }
+h2 { font-size: 1.35rem; }
+.sous-titre { color: var(--muted); margin: 0; max-width: 70ch; }
+section { display: grid; gap: 14px; }
+figure { margin: 0; display: grid; gap: 12px; }
+.cadre { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; overflow-x: auto; }
+svg.diag { display: block; width: 100%; min-width: 760px; height: auto; color: var(--ink); }
+figcaption { color: var(--muted); font-size: 0.95rem; max-width: 75ch; }
+code { font-family: var(--mono); font-size: 0.9em; }
+
+/* Éléments des schémas */
+.diag text { font-family: var(--body); font-size: 12px; fill: currentColor; }
+.diag .titre { font-family: var(--display); font-size: 15px; font-weight: 700; }
+.diag .mono { font-family: var(--mono); font-size: 11.5px; }
+.diag .discret { fill: var(--muted); font-size: 11px; }
+.diag .t-msg { fill: var(--accent); font-size: 11px; font-weight: 600; }
+.diag .t-outil { fill: var(--outil); font-size: 11px; font-weight: 600; }
+.diag .t-outil.mono { font-size: 11.5px; }
+.diag .boite { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.diag .zone { fill: var(--paper); stroke: var(--line); stroke-width: 1; }
+.diag .agent { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; }
+.diag .flux { stroke: currentColor; stroke-width: 1.4; fill: none; }
+.diag .msg { stroke: var(--accent); stroke-width: 1.8; fill: none; }
+.diag .outil { stroke: var(--outil); stroke-width: 1.8; stroke-dasharray: 6 4; fill: none; }
+.diag .outil.fort { stroke-width: 2.8; }
+.diag .retour { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 2 4; fill: none; }
+.diag .vie { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 5; }
+.diag .p-flux { fill: currentColor; }
+.diag .p-msg { fill: var(--accent); }
+.diag .p-outil { fill: var(--outil); }
+.diag .p-retour { fill: var(--muted); }
+
+.regles { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.regle { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 16px; }
+.regle strong { display: block; margin-bottom: 4px; }
+.regle p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Échecs IA contre IA : architecture multi-agent</h1>
+  <p class="sous-titre">Cinq agents LangChain de trois types jouent une partie d'échecs. Chaque agent a un seul rôle et ses propres outils. Ils communiquent par messages, passés par l'orchestrateur. Le front-end montre la partie en direct.</p>
+</header>
+
+<section>
+  <h2>Vue d'ensemble</h2>
+  <figure>
+    <div class="cadre">
+    <svg class="diag" viewBox="0 0 1120 615" role="img" aria-label="Le navigateur parle au backend FastAPI, qui lance l'orchestrateur. L'orchestrateur envoie des messages aux trois types d'agents, qui agissent sur la vraie partie avec leurs outils et appellent chacun leur LLM.">
+      <defs>
+        <marker id="m-flux" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="p-flux" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="m-msg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="p-msg" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="m-outil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="p-outil" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+
+      <!-- Rangée 1 : navigateur, FastAPI, orchestrateur -->
+      <rect class="boite" x="20" y="20" width="220" height="150" rx="10"/>
+      <text class="titre" x="36" y="48">Navigateur</text>
+      <text class="mono discret" x="36" y="66">frontend/ · app.js</text>
+      <text x="36" y="92">plateau en direct</text>
+      <text x="36" y="112">plans des Stratèges</text>
+      <text x="36" y="132">coups et commentaires</text>
+      <text x="36" y="152">voix + journal des agents</text>
+
+      <rect class="boite" x="340" y="20" width="200" height="150" rx="10"/>
+      <text class="titre" x="356" y="48">Backend FastAPI</text>
+      <text class="mono discret" x="356" y="66">main.py</text>
+      <text class="mono" x="356" y="100">POST /api/partie</text>
+      <text class="mono" x="356" y="122">GET /api/etat</text>
+
+      <rect class="boite" x="640" y="20" width="460" height="150" rx="10"/>
+      <text class="titre" x="660" y="48">Orchestrateur</text>
+      <text class="mono discret" x="660" y="66">orchestrateur.py · classe Partie</text>
+      <text x="660" y="100" font-weight="600">1. Stratège → plan</text>
+      <text x="820" y="100" font-weight="600">2. Joueur → coup</text>
+      <text x="980" y="100" font-weight="600">3. Commentateur</text>
+      <text class="discret" x="660" y="120">plan en texte</text>
+      <text class="discret" x="820" y="120">3 essais maximum</text>
+      <text class="discret" x="980" y="120">si moment fort</text>
+      <text class="discret" x="660" y="154">fin : mat, nulle ou MAX_COUPS · 3 refus → coup de secours</text>
+
+      <line class="flux" x1="240" y1="70" x2="338" y2="70" marker-end="url(#m-flux)"/>
+      <text class="discret" x="290" y="62" text-anchor="middle">nouvelle partie</text>
+      <line class="flux" x1="240" y1="105" x2="338" y2="105" marker-end="url(#m-flux)"/>
+      <text class="discret" x="290" y="97" text-anchor="middle">interroge (1 s)</text>
+      <line class="flux" x1="340" y1="140" x2="242" y2="140" marker-end="url(#m-flux)"/>
+      <text class="discret" x="290" y="132" text-anchor="middle">état JSON</text>
+
+      <line class="flux" x1="540" y1="80" x2="638" y2="80" marker-end="url(#m-flux)"/>
+      <text class="discret" x="590" y="72" text-anchor="middle">lance la partie</text>
+      <line class="flux" x1="640" y1="125" x2="542" y2="125" marker-end="url(#m-flux)"/>
+      <text class="discret" x="590" y="117" text-anchor="middle">photo de l'état</text>
+
+      <!-- Messages orchestrateur ↔ agents -->
+      <line class="msg" x1="698" y1="172" x2="698" y2="248" marker-end="url(#m-msg)"/>
+      <line class="msg" x1="722" y1="248" x2="722" y2="172" marker-end="url(#m-msg)"/>
+      <text class="t-msg" x="732" y="203">↓ ton tour</text>
+      <text class="t-msg" x="732" y="221">↑ plan</text>
+
+      <line class="msg" x1="858" y1="172" x2="858" y2="248" marker-end="url(#m-msg)"/>
+      <line class="msg" x1="882" y1="248" x2="882" y2="172" marker-end="url(#m-msg)"/>
+      <text class="t-msg" x="892" y="203">↓ le plan</text>
+      <text class="t-msg" x="892" y="221">↑ coup / refus</text>
+
+      <line class="msg" x1="1010" y1="172" x2="1010" y2="248" marker-end="url(#m-msg)"/>
+      <text class="t-msg" x="1020" y="212">↓ moment fort</text>
+
+      <!-- Rangée 2 : les agents -->
+      <rect class="agent" x="640" y="250" width="140" height="160" rx="10"/>
+      <text class="titre" x="654" y="276">Stratège ×2</text>
+      <text class="discret" x="654" y="294">blanc · noir</text>
+      <text x="654" y="318">décide un plan</text>
+      <text x="654" y="336">en français</text>
+      <text class="t-outil mono" x="654" y="364">voir_plateau()</text>
+      <text class="t-outil mono" x="654" y="382">historique()</text>
+
+      <rect class="agent" x="800" y="250" width="140" height="160" rx="10"/>
+      <text class="titre" x="814" y="276">Joueur ×2</text>
+      <text class="discret" x="814" y="294">blanc · noir</text>
+      <text x="814" y="318">traduit le plan</text>
+      <text x="814" y="336">en coup légal</text>
+      <text class="t-outil mono" x="814" y="364">coups_legaux()</text>
+      <text class="t-outil mono" x="814" y="382">jouer_coup(coup)</text>
+
+      <rect class="agent" x="960" y="250" width="140" height="160" rx="10"/>
+      <text class="titre" x="974" y="276">Commentateur</text>
+      <text class="discret" x="974" y="294">1 pour la partie</text>
+      <text x="974" y="318">raconte les</text>
+      <text x="974" y="336">moments forts</text>
+      <text class="t-outil mono" x="974" y="364">dernier_coup()</text>
+      <text class="t-outil mono" x="974" y="382">afficher(texte)</text>
+      <text class="t-outil mono" x="974" y="400">parler(texte)</text>
+
+      <!-- LLM des agents -->
+      <rect class="boite" x="340" y="250" width="200" height="160" rx="10"/>
+      <text class="titre" x="356" y="276">LLM des agents</text>
+      <text class="mono discret" x="356" y="294">llm.py + backend/.env</text>
+      <text x="356" y="320">gemini · groq · openrouter</text>
+      <text x="356" y="340">un fournisseur par agent</text>
+      <text x="356" y="360">secours si quota dépassé</text>
+      <text class="discret" x="356" y="388">mock : tests sans clé</text>
+      <polyline class="flux" points="632,252 622,252 622,408 632,408"/>
+      <line class="flux" x1="622" y1="330" x2="542" y2="330" marker-end="url(#m-flux)"/>
+      <text class="discret" x="582" y="322" text-anchor="middle">chaque agent</text>
+
+      <!-- Outils → la vraie partie -->
+      <line class="outil" x1="710" y1="412" x2="710" y2="488" marker-end="url(#m-outil)"/>
+      <text class="t-outil" x="718" y="455">lit</text>
+      <line class="outil" x1="870" y1="412" x2="870" y2="488" marker-end="url(#m-outil)"/>
+      <text class="t-outil" x="878" y="455">lit + joue</text>
+      <line class="outil" x1="1030" y1="412" x2="1030" y2="488" marker-end="url(#m-outil)"/>
+      <text class="t-outil" x="1038" y="455">lit + publie</text>
+
+      <rect class="zone" x="640" y="490" width="460" height="105" rx="10"/>
+      <text class="titre" x="660" y="516">La vraie partie (tenue par l'orchestrateur)</text>
+      <text class="mono" x="660" y="538">chess.Board : le plateau python-chess</text>
+      <text x="660" y="558">règles, coups légaux, échec, mat, roque</text>
+      <text class="discret" x="660" y="578">plans, commentaires et journal, copiés par publier() pour le front</text>
+
+      <!-- Légende -->
+      <line class="msg" x1="30" y1="515" x2="80" y2="515" marker-end="url(#m-msg)"/>
+      <text x="92" y="519">message entre agents, passé par l'orchestrateur</text>
+      <line class="outil" x1="30" y1="545" x2="80" y2="545" marker-end="url(#m-outil)"/>
+      <text x="92" y="549">appel d'outil : agit sur la vraie partie</text>
+      <line class="flux" x1="30" y1="575" x2="80" y2="575" marker-end="url(#m-flux)"/>
+      <text x="92" y="579">requête HTTP ou appel de code</text>
+    </svg>
+    </div>
+    <figcaption>L'orchestrateur ne réfléchit pas à la place des agents : il donne la parole au bon agent et lui transmet les messages des autres. Les agents n'agissent sur la partie qu'avec leurs propres outils, et chacun appelle son propre LLM.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Un tour de jeu, message par message</h2>
+  <figure>
+    <div class="cadre">
+    <svg class="diag" viewBox="0 0 1120 640" role="img" aria-label="Déroulement d'un tour : l'orchestrateur réveille le Stratège, qui lit le plateau et renvoie un plan. Le plan est transmis au Joueur, qui choisit et joue un coup légal. Sur un moment fort, le Commentateur lit le dernier coup et le commente à voix haute. L'état est ensuite publié pour le front.">
+      <defs>
+        <marker id="s-flux" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="p-flux" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="s-msg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="p-msg" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="s-outil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="p-outil" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="s-retour" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="p-retour" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+
+      <!-- Participants -->
+      <rect class="boite" x="25" y="20" width="150" height="40" rx="8"/>
+      <text class="titre" x="100" y="45" text-anchor="middle">Orchestrateur</text>
+      <rect class="agent" x="215" y="20" width="150" height="40" rx="8"/>
+      <text class="titre" x="290" y="45" text-anchor="middle">Stratège blanc</text>
+      <rect class="agent" x="405" y="20" width="150" height="40" rx="8"/>
+      <text class="titre" x="480" y="45" text-anchor="middle">Joueur blanc</text>
+      <rect class="zone" x="595" y="20" width="150" height="40" rx="8"/>
+      <text class="titre" x="670" y="45" text-anchor="middle">Vraie partie</text>
+      <rect class="agent" x="785" y="20" width="150" height="40" rx="8"/>
+      <text class="titre" x="860" y="45" text-anchor="middle">Commentateur</text>
+      <rect class="boite" x="960" y="20" width="140" height="40" rx="8"/>
+      <text class="titre" x="1030" y="45" text-anchor="middle">Front-end</text>
+
+      <line class="vie" x1="100" y1="60" x2="100" y2="590"/>
+      <line class="vie" x1="290" y1="60" x2="290" y2="590"/>
+      <line class="vie" x1="480" y1="60" x2="480" y2="590"/>
+      <line class="vie" x1="670" y1="60" x2="670" y2="590"/>
+      <line class="vie" x1="860" y1="60" x2="860" y2="590"/>
+      <line class="vie" x1="1030" y1="60" x2="1030" y2="590"/>
+
+      <!-- 1. Stratège -->
+      <line class="msg" x1="100" y1="100" x2="288" y2="100" marker-end="url(#s-msg)"/>
+      <text class="t-msg" x="195" y="92" text-anchor="middle">« c'est ton tour »</text>
+      <line class="outil" x1="290" y1="138" x2="668" y2="138" marker-end="url(#s-outil)"/>
+      <text class="t-outil mono" x="480" y="130" text-anchor="middle">voir_plateau()</text>
+      <line class="retour" x1="670" y1="176" x2="292" y2="176" marker-end="url(#s-retour)"/>
+      <text class="discret" x="480" y="168" text-anchor="middle">plateau + FEN</text>
+      <line class="msg" x1="290" y1="214" x2="102" y2="214" marker-end="url(#s-msg)"/>
+      <text class="t-msg" x="195" y="206" text-anchor="middle">plan en français</text>
+
+      <!-- 2. Joueur -->
+      <line class="msg" x1="100" y1="252" x2="478" y2="252" marker-end="url(#s-msg)"/>
+      <text class="t-msg" x="290" y="244" text-anchor="middle">« plan de ton stratège : contrôler le centre »</text>
+      <line class="outil" x1="480" y1="290" x2="668" y2="290" marker-end="url(#s-outil)"/>
+      <text class="t-outil mono" x="575" y="282" text-anchor="middle">coups_legaux()</text>
+      <line class="retour" x1="670" y1="328" x2="482" y2="328" marker-end="url(#s-retour)"/>
+      <text class="discret" x="575" y="320" text-anchor="middle">e4, Nf3, d4, …</text>
+      <line class="outil fort" x1="480" y1="366" x2="668" y2="366" marker-end="url(#s-outil)"/>
+      <text class="t-outil mono" x="575" y="358" text-anchor="middle">jouer_coup("Nf3")</text>
+      <line class="retour" x1="670" y1="404" x2="102" y2="404" marker-end="url(#s-retour)"/>
+      <text class="discret" x="385" y="396" text-anchor="middle">« Coup joué : Nf3 » (si refus : l'orchestrateur redonne la main au Joueur, 3 essais)</text>
+
+      <!-- 3. Commentateur -->
+      <line class="msg" x1="100" y1="452" x2="858" y2="452" marker-end="url(#s-msg)"/>
+      <text class="t-msg" x="480" y="444" text-anchor="middle">« moment fort ! » (seulement sur prise, échec, roque, promotion ou fin)</text>
+      <line class="outil" x1="860" y1="490" x2="672" y2="490" marker-end="url(#s-outil)"/>
+      <text class="t-outil mono" x="765" y="482" text-anchor="middle">dernier_coup()</text>
+      <line class="outil" x1="860" y1="528" x2="672" y2="528" marker-end="url(#s-outil)"/>
+      <text class="t-outil mono" x="765" y="520" text-anchor="middle">parler("Quel coup !")</text>
+
+      <!-- 4. Publication -->
+      <line class="flux" x1="670" y1="566" x2="1028" y2="566" marker-end="url(#s-flux)"/>
+      <text class="discret" x="850" y="558" text-anchor="middle">publier() → lu par GET /api/etat → voix du navigateur</text>
+
+      <text class="discret" x="25" y="620">Ensuite, même tour pour les noirs, avec leur propre Stratège et leur propre Joueur.</text>
+    </svg>
+    </div>
+    <figcaption>Le Stratège ne donne jamais de coup précis, seulement une intention. C'est le Joueur qui choisit le coup parmi les coups légaux. Les traits pleins bleus sont des messages entre agents, les tirets verts des appels d'outils qui agissent sur la vraie partie, les pointillés gris les réponses des outils.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Règles multi-agent respectées</h2>
+  <div class="regles">
+    <div class="regle"><strong>Un rôle, des outils à soi</strong><p>Le Stratège n'a pas <code>jouer_coup</code>, le Joueur n'a pas <code>parler</code>. Un agent ne peut appeler que ses propres outils.</p></div>
+    <div class="regle"><strong>Communication par messages</strong><p>Le plan du Stratège arrive au Joueur sous forme de message, transmis par l'orchestrateur. Aucune variable cachée n'est partagée entre agents.</p></div>
+    <div class="regle"><strong>Des actions réelles</strong><p><code>jouer_coup</code> modifie le vrai plateau python-chess et <code>parler</code> déclenche la voix dans le navigateur. Un coup illégal est refusé.</p></div>
+    <div class="regle"><strong>Robuste en démo</strong><p>Si un LLM dépasse son quota, un fournisseur de secours prend le relais. Si tout échoue, l'orchestrateur joue un coup de secours, visible dans le journal.</p></div>
+  </div>
+</section>
+</main>
+</body>
+</html>
