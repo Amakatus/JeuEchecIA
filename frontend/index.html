@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Échecs multi-agent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>♞ Échecs multi-agent</h1>
+    <div class="actions">
+      <label><input type="checkbox" id="voix" checked> Voix du commentateur</label>
+      <button id="nouvelle">Nouvelle partie</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="colonne">
+      <div class="equipe">
+        <h2>♚ Noirs</h2>
+        <p class="fournisseurs" id="f-noir"></p>
+        <p class="plan">Plan : <span id="plan-noir">…</span></p>
+      </div>
+      <div id="plateau" class="plateau" aria-label="Plateau d'échecs"></div>
+      <div class="equipe">
+        <h2>♔ Blancs</h2>
+        <p class="fournisseurs" id="f-blanc"></p>
+        <p class="plan">Plan : <span id="plan-blanc">…</span></p>
+      </div>
+      <p id="statut" class="statut" role="status"></p>
+    </section>
+
+    <section class="colonne">
+      <h2>🎙️ Commentateur</h2>
+      <ul id="commentaires" class="liste"></ul>
+      <h2>Coups</h2>
+      <p id="coups" class="coups">—</p>
+    </section>
+
+    <section class="colonne">
+      <h2>Journal des agents</h2>
+      <ul id="journal" class="liste journal"></ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #1b1d23;
+  color: #e8e6e3;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  background: #24272f;
+}
+
+h1 { margin: 0; font-size: 1.5rem; }
+h2 { margin: 0 0 .5rem; font-size: 1.05rem; color: #f0c674; }
+
+.actions { display: flex; align-items: center; gap: 1rem; }
+
+button {
+  padding: .6rem 1.2rem;
+  border: none;
+  border-radius: 6px;
+  background: #f0c674;
+  color: #1b1d23;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:hover { background: #ffd98a; }
+button:focus-visible, input:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
+
+main {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+@media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+
+.colonne { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+
+/* Plateau */
+.plateau {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  width: min(90vw, 480px);
+  aspect-ratio: 1;
+  border: 4px solid #3a3f4b;
+}
+.case { display: flex; align-items: center; justify-content: center; font-size: min(9vw, 44px); line-height: 1; }
+.claire { background: #eed9b6; }
+.sombre { background: #b58863; }
+.marquee { box-shadow: inset 0 0 0 100px rgba(240, 220, 60, .45); }
+.p-blanc { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.p-noir { color: #111; }
+
+/* Équipes */
+.equipe { background: #24272f; border-radius: 8px; padding: .75rem 1rem; width: min(90vw, 480px); }
+.equipe h2 { margin: 0; }
+.fournisseurs { margin: .25rem 0; font-size: .85rem; color: #a9adb6; }
+.plan { margin: 0; }
+.statut { margin: 0; font-weight: bold; }
+
+/* Listes */
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+.liste li { background: #24272f; border-radius: 6px; padding: .5rem .75rem; overflow-wrap: anywhere; }
+.liste li:first-child { border-left: 3px solid #f0c674; }
+.journal li { font-family: ui-monospace, monospace; font-size: .85rem; }
+.journal strong { color: #8ab4f8; }
+.coups { margin: 0; line-height: 1.6; }

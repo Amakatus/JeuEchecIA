@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+chess
+langchain
+langchain-openai
+python-dotenv
