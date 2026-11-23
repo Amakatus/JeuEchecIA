@@ -49,7 +49,7 @@ L'**orchestrateur** (une boucle Python) donne la parole aux agents à tour de r�
 1. Le **Stratège** du camp qui joue regarde le plateau avec ses outils et répond par un plan (« Développe le cavalier et prépare le roque »).
 2. L'orchestrateur **transmet ce plan au Joueur**, qui choisit un coup dans la liste des coups légaux et le joue. Si le coup est refusé, l'orchestrateur lui redonne la main (3 essais). Ensuite, ou si l'IA ne répond pas (quota, réseau), l'orchestrateur joue un **coup de secours** au hasard.
 3. Sur un moment fort (prise, échec, roque, promotion, fin de partie), le **Commentateur** est prévenu et commente.
-4. Au tour de l'autre camp. La partie s'arrête au mat, au pat, sur une nulle, ou après 100 coups.
+4. Au tour de l'autre camp. La partie s'arrête au mat, au pat, sur une nulle, ou après 100 coups (`MAX_COUPS` dans `.env`).
 
 ---
 
@@ -186,7 +186,21 @@ FOURNISSEUR_JOUEUR_NOIR=groq       # …et le Joueur des noirs
 
 Noms d'agents possibles : `STRATEGE_BLANC`, `JOUEUR_BLANC`, `STRATEGE_NOIR`, `JOUEUR_NOIR`, `COMMENTATEUR`. Le fournisseur de chaque agent s'affiche au-dessus et en dessous du plateau.
 
-**Changer de modèle.** Les noms de modèles gratuits changent souvent. Si un modèle n'existe plus :
+**Fournisseurs de secours.** Si le fournisseur d'un agent plante (quota dépassé, réseau…), l'agent refait la même requête avec le suivant de la liste. Les fournisseurs sans clé sont sautés, on peut donc tous les lister :
+
+```ini
+FOURNISSEURS_SECOURS=groq,mistral,gemini,cerebras,openrouter
+```
+
+Le journal affiche alors `✗ gemini en panne (…) → secours : groq`. Le fournisseur principal est réessayé à chaque requête (un quota par minute se libère vite). Si tous sont en panne, l'orchestrateur joue un coup de secours.
+
+**Changer de modèle.** Les noms de modèles gratuits changent souvent. Pour voir ceux disponibles avec vos clés (le modèle utilisé est marqué `→`, et chez OpenRouter seuls les modèles gratuits `:free` qui savent utiliser des outils sont listés) :
+
+```bash
+python liste_modeles.py
+```
+
+Si un modèle n'existe plus :
 
 ```ini
 MODELE_GEMINI=nom-du-modèle-actuel
@@ -196,6 +210,12 @@ MODELE_GEMINI=nom-du-modèle-actuel
 
 ```ini
 PAUSE_SECONDES=3
+```
+
+**Partie courte** (pour tester une clé sans vider le quota) : nombre de coups par camp avant la nulle, 100 par défaut.
+
+```ini
+MAX_COUPS=3
 ```
 
 ### Sécurité des clés
@@ -229,7 +249,7 @@ Règle à respecter (c'est le critère du projet) : **chaque agent garde un seul
 | La page affiche « Serveur injoignable » | Le serveur est arrêté : relancer `uvicorn` dans `backend/`. |
 | « erreur : clé manquante : … » | La clé n'est pas remplie dans `backend/.env`, ou `uvicorn` n'a pas été relancé après la modification. |
 | « erreur : fournisseur inconnu » | Faute de frappe dans `FOURNISSEUR=` : valeurs possibles `mock`, `gemini`, `groq`, `mistral`, `openrouter`, `cerebras`, `ollama`. |
-| Le journal montre `erreur : … 429 …` et des « coups de secours » | Quota gratuit atteint. Attendre, augmenter `PAUSE_SECONDES`, ou répartir les agents sur plusieurs fournisseurs. |
+| Le journal montre `erreur : … 429 …` et des « coups de secours » | Quota gratuit atteint. Attendre, augmenter `PAUSE_SECONDES`, répartir les agents sur plusieurs fournisseurs, ou ajouter `FOURNISSEURS_SECOURS`. |
 | Le journal montre `erreur : … 404 …` ou « model not found » | Le modèle par défaut n'existe plus : mettre un modèle actuel avec `MODELE_<FOURNISSEUR>=` dans `.env`. |
 | `erreur : Connection error` avec Ollama | Ollama n'est pas lancé : démarrer l'application Ollama (ou `ollama serve`). |
 | Pas de voix | Cocher « Voix du commentateur » et cliquer sur la page au moins une fois (les navigateurs bloquent le son sans clic). Seuls les commentaires marqués 🔊 sont lus. Sous Linux, Firefox a besoin de `speech-dispatcher`. |

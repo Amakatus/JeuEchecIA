@@ -14,7 +14,6 @@ from agents.commentateur import creer_commentateur
 from agents.joueur import creer_joueur
 from agents.stratege import creer_stratege
 
-MAX_DEMI_COUPS = 200  # 100 coups par camp, puis nulle
 CAMPS = {chess.WHITE: "blanc", chess.BLACK: "noir"}
 FINS = {
     chess.Termination.CHECKMATE: "échec et mat",
@@ -25,6 +24,11 @@ FINS = {
     chess.Termination.FIFTY_MOVES: "règle des 50 coups",
     chess.Termination.SEVENTYFIVE_MOVES: "règle des 75 coups",
 }
+
+
+def max_coups():
+    """Nombre de coups par camp avant la nulle : MAX_COUPS dans .env (ex. 3 pour un test économe), 100 par défaut."""
+    return int(os.getenv("MAX_COUPS", "100"))
 
 
 class Partie:
@@ -61,7 +65,7 @@ class Partie:
             self.statut = "en cours"
             self.publier()
             while not (self.arreter or self.plateau.is_game_over(claim_draw=True)
-                       or len(self.plateau.move_stack) >= MAX_DEMI_COUPS):
+                       or len(self.plateau.move_stack) >= 2 * max_coups()):
                 self.tour()
                 time.sleep(float(os.getenv("PAUSE_SECONDES", "1")))
             self.terminer()
@@ -101,7 +105,7 @@ class Partie:
         if self.arreter:
             self.resultat = "partie arrêtée"
         elif fin is None:
-            self.resultat = f"nulle (limite de {MAX_DEMI_COUPS // 2} coups)"
+            self.resultat = f"nulle (limite de {max_coups()} coups)"
         elif fin.winner is None:
             self.resultat = f"nulle ({FINS.get(fin.termination, fin.termination.name)})"
         else:

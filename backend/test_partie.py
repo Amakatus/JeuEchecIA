@@ -37,4 +37,14 @@ assert p.historique() == "1. Nf3 d5", p.historique()
 os.environ["FOURNISSEUR"] = "inconnu"
 assert Partie().statut.startswith("erreur : fournisseur inconnu")
 
+# 5. Fournisseurs de secours : on saute le fournisseur principal et ceux sans clé
+os.environ["FOURNISSEUR"] = "groq"
+os.environ["GROQ_API_KEY"] = "fausse-cle-de-test"
+os.environ["FOURNISSEURS_SECOURS"] = "groq,mistral,mock"
+os.environ.pop("MISTRAL_API_KEY", None)
+import llm  # noqa: E402
+assert [nom for nom, _ in llm.secours("joueur_blanc")] == ["mock"]
+os.environ["FOURNISSEURS_SECOURS"] = "inconnu"
+assert Partie().statut.startswith("erreur : fournisseur de secours inconnu")
+
 print("Tous les tests passent.")

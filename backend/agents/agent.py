@@ -6,7 +6,9 @@ Un agent ne peut appeler que les outils qu'on lui a donnés (règle multi-agent)
 import json
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langgraph.errors import GraphBubbleUp
 
 import llm
 
@@ -15,8 +17,13 @@ class Agent:
     def __init__(self, nom, consigne, outils, partie):
         self.nom = nom
         self.outils = {o.name: o for o in outils}
-        self.agent = create_agent(llm.modele(nom), tools=outils, system_prompt=consigne, name=nom)
+        # Fournisseurs de secours (FOURNISSEURS_SECOURS dans .env) : si le LLM plante (quota dépassé…),
+        # LangChain réessaie la même requête avec le suivant de la liste, sans arrêter l'agent.
         self.noter = partie.noter  # écrit dans le journal affiché par le front
+        secours = llm.secours(nom)
+        middleware = [Secours(self, llm.fournisseur_de(nom), secours)] if secours else []
+        self.agent = create_agent(llm.modele(nom), tools=outils, system_prompt=consigne, name=nom,
+                                  middleware=middleware)
 
     def executer(self, message):
         """Donne une tâche à l'agent et renvoie sa réponse finale (ou le résultat de son outil final)."""
@@ -34,3 +41,29 @@ class Agent:
                 args = json.dumps(args, ensure_ascii=False) if args else ""
                 reussi = m.status != "error" and not str(m.content).startswith("Erreur")
                 self.noter(self.nom, f"{m.name}({args}) " + ("✓" if reussi else f"✗ {m.content}"))
+
+
+class Secours(AgentMiddleware):
+    """Middleware LangChain : si le LLM plante (quota dépassé, réseau…), refait la même requête
+    avec le fournisseur de secours suivant, et le note dans le journal (pour voir les quotas atteints)."""
+
+    def __init__(self, agent, principal, secours):
+        super().__init__()
+        self.agent, self.principal, self.secours = agent, principal, secours
+
+    def wrap_model_call(self, request, handler):
+        try:
+            return handler(request)
+        except GraphBubbleUp:  # signal interne de LangGraph, pas une vraie erreur
+            raise
+        except Exception as e:
+            erreur, fournisseur = e, self.principal
+        for nom, modele in self.secours:
+            self.agent.noter(self.agent.nom, f"✗ {fournisseur} en panne ({str(erreur)[:100]}) → secours : {nom}")
+            try:
+                return handler(request.override(model=modele))
+            except GraphBubbleUp:
+                raise
+            except Exception as e:
+                erreur, fournisseur = e, nom
+        raise erreur  # tous en panne : l'orchestrateur jouera un coup de secours

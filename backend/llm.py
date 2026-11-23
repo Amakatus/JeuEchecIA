@@ -16,11 +16,12 @@ from langchain_openai import ChatOpenAI
 # nom : (adresse de l'API, variable de la clé dans .env, modèle par défaut)
 # shortcut: modèles gratuits du moment, ils changent souvent ; vérifier sur la console du fournisseur
 # et changer sans toucher au code avec MODELE_<FOURNISSEUR> dans .env (ex. MODELE_GEMINI=...).
+# Pour voir les modèles disponibles avec vos clés : python liste_modeles.py
 FOURNISSEURS = {
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY", "gemini-2.5-flash"),
     "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY", "llama-3.3-70b-versatile"),
     "mistral": ("https://api.mistral.ai/v1", "MISTRAL_API_KEY", "mistral-small-latest"),
-    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "meta-llama/llama-3.3-70b-instruct:free"),
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "google/gemma-4-31b-it:free"),
     "cerebras": ("https://api.cerebras.ai/v1", "CEREBRAS_API_KEY", "gpt-oss-120b"),
     "ollama": ("http://localhost:11434/v1", None, "qwen2.5:7b"),  # modèle local, sans clé
 }
@@ -33,7 +34,32 @@ def fournisseur_de(agent):
 
 def modele(agent):
     """Le modèle LangChain d'un agent. ValueError (affichée dans le front) si la configuration est incomplète."""
-    fournisseur = fournisseur_de(agent)
+    return creer_modele(fournisseur_de(agent))
+
+
+def secours(agent):
+    """Modèles de secours d'un agent, essayés dans l'ordre si son modèle plante (quota dépassé, réseau…).
+
+    Liste dans .env : FOURNISSEURS_SECOURS=groq,mistral,gemini. On saute le fournisseur principal de l'agent
+    et ceux dont la clé est vide : on peut donc lister tous les fournisseurs sans avoir toutes les clés.
+    """
+    principal = fournisseur_de(agent)
+    noms = [n.strip() for n in os.getenv("FOURNISSEURS_SECOURS", "").split(",") if n.strip()]
+    modeles = []  # liste de (nom du fournisseur, modèle)
+    for nom in noms:
+        if nom == principal or principal == "mock":
+            continue
+        if nom != "mock" and nom not in FOURNISSEURS:
+            raise ValueError(f"fournisseur de secours inconnu « {nom} » (choix : mock, {', '.join(FOURNISSEURS)})")
+        variable = FOURNISSEURS[nom][1] if nom in FOURNISSEURS else None
+        if variable and not os.getenv(variable):
+            continue  # pas de clé pour ce fournisseur : on le saute
+        modeles.append((nom, creer_modele(nom)))
+    return modeles
+
+
+def creer_modele(fournisseur):
+    """Crée le modèle LangChain d'un fournisseur (mock, gemini, groq…)."""
     if fournisseur == "mock":
         return FauxLLM()
     if fournisseur not in FOURNISSEURS:

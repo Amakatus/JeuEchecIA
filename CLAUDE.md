@@ -2,6 +2,15 @@
 
 Projet du cours d'IA avancée : une partie d'échecs **IA contre IA** jouée par une équipe d'agents, avec un front-end qui montre la partie en direct.
 
+## Sujet du prof : document prioritaire
+
+**`Projet_multiagents_LangChain.md` est le sujet officiel et la grille de notation. Il passe avant tout le reste de ce fichier.** À relire avant toute décision. Points clés :
+
+- Notation /20 : application 4, architecture multiagent 5 (avec **diagramme**), **outils et actions visibles des agents 6**, démo + soutenance 5.
+- Les outils doivent agir sur l'application réelle (ici le plateau python-chess) : des actions « entièrement simulées » ne comptent pas. Le mode `mock` sert au développement, **la démo se fait avec de vrais LLM**.
+- Soutenance en binôme, 5 à 10 min : diagramme d'architecture, démo de bout en bout fiable, une limite + une piste d'amélioration.
+- Bonus facultatifs : serveur ou client **MCP**, **RAG** (base documentaire pour les agents).
+
 ## Règle n°1 : c'est un projet MULTI-AGENT
 
 C'est le critère noté par le prof. Toute modification doit le respecter :
@@ -37,14 +46,14 @@ orchestrateur (boucle Python)
   4. état publié au front, au tour de l'autre camp
 ```
 
-Limite de sécurité : partie arrêtée après 100 coups (nulle).
+Limite de sécurité : partie arrêtée après 100 coups par camp (nulle), réglable avec `MAX_COUPS=` dans `.env` (ex. 3 pour un test économe).
 
-## Fournisseur d'IA (LLM) : pas encore choisi
+## Fournisseur d'IA (LLM)
 
-Le prof décidera plus tard pour la clé API (Gemini gratuit envisagé).
+Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants, ne pas les utiliser).
 
 - **Un seul fichier parle au fournisseur : `backend/llm.py`.** Tous les fournisseurs gratuits prévus (gemini, groq, mistral, openrouter, cerebras, ollama) ont une API compatible OpenAI : un seul modèle LangChain `ChatOpenAI` pour tous, seuls l'adresse, la clé et le modèle changent. Ajouter un fournisseur = une ligne dans `FOURNISSEURS`.
-- **Choix du fournisseur dans `backend/.env`** : `FOURNISSEUR=` pour tous les agents, `FOURNISSEUR_<AGENT>=` (ex. `FOURNISSEUR_JOUEUR_NOIR=groq`) pour un agent précis. Ça répartit les quotas gratuits sur plusieurs clés, et on peut faire jouer un LLM contre un autre. `MODELE_<FOURNISSEUR>=` change de modèle sans toucher au code. Modèle de config : `backend/.env.example`.
+- **Choix du fournisseur dans `backend/.env`** : `FOURNISSEUR=` pour tous les agents, `FOURNISSEUR_<AGENT>=` (ex. `FOURNISSEUR_JOUEUR_NOIR=groq`) pour un agent précis. Ça répartit les quotas gratuits sur plusieurs clés, et on peut faire jouer un LLM contre un autre. `MODELE_<FOURNISSEUR>=` change de modèle sans toucher au code. `FOURNISSEURS_SECOURS=groq,mistral,…` : si le LLM d'un agent plante (quota…), le middleware `Secours` (`agents/agent.py`) refait la requête avec le suivant (sans clé = sauté) et le note dans le journal. Modèle de config : `backend/.env.example`.
 - **Mode `mock` par défaut** (sans clé) : `FauxLLM`, un modèle LangChain maison qui suit le scénario de chaque agent en appelant vraiment ses outils (plan tout fait, coup légal au hasard, commentaire tout fait). Sert à développer et tester sans quota.
 - Économiser les requêtes : chaque appel d'outil = une requête de plus. Les outils `jouer_coup`, `afficher` et `parler` sont en `return_direct=True` : l'agent s'arrête dès qu'il les appelle, sans requête finale.
 - Les clés vont dans `backend/.env`, jamais dans le code, jamais commitées (`.gitignore`), jamais affichées. Claude ne lit pas `.env`.
@@ -61,6 +70,8 @@ Le prof décidera plus tard pour la clé API (Gemini gratuit envisagé).
 
 ```
 echecs-agents/
+  Projet_multiagents_LangChain.md  # sujet officiel du prof + grille de notation (prioritaire)
+  docs/architecture.html  # diagrammes pour la soutenance (vue d'ensemble + un tour de jeu), page autonome
   README.md            # documentation pour l'équipe : stack, installation, lancement, dépannage
   backend/
     main.py            # FastAPI : POST /api/partie (nouvelle partie), GET /api/etat, sert le front
@@ -71,6 +82,7 @@ echecs-agents/
       stratege.py      # consigne + outils du Stratège
       joueur.py        # consigne + outils du Joueur
       commentateur.py  # consigne + outils du Commentateur
+    liste_modeles.py   # liste les modèles dispo avec les clés de .env (sans les afficher), pour choisir MODELE_<FOURNISSEUR>
     test_partie.py     # vérifications sans clé (partie complète mock + règles multi-agent)
     requirements.txt
     .env.example       # modèle de configuration à copier en .env
@@ -100,6 +112,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env          # puis remplir les clés (facultatif : mock par défaut)
 python test_partie.py         # vérifications rapides, sans clé
+python liste_modeles.py       # modèles disponibles avec vos clés (OpenRouter : seulement les « :free »)
 uvicorn main:app --reload     # puis ouvrir http://localhost:8000
 ```
 
@@ -122,5 +135,8 @@ Après une modification de `.env`, relancer `uvicorn`.
 - [x] Changement de fournisseur par `.env` (6 fournisseurs gratuits prêts)
 - [x] Agents en LangChain (`create_agent` + `@tool`), demandé par le prof
 - [x] README de lancement pour l'équipe
-- [ ] Tester avec une vraie clé (en attente du prof), vérifier les noms de modèles
+- [x] Partie courte (`MAX_COUPS`) et fournisseurs de secours (`FOURNISSEURS_SECOURS`)
+- [x] Tester avec les vraies clés (gemini, groq, openrouter) : les 3 marchent (modèles vérifiés avec `liste_modeles.py`)
+- [x] Diagramme d'architecture pour la soutenance : `docs/architecture.html` (ouvrir dans le navigateur), à mettre à jour si les agents ou leurs outils changent
+- [ ] Scénario de démo fiable
 - [ ] Stockfish pour `analyser_position()` (optionnel)
