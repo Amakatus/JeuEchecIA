@@ -64,7 +64,7 @@ L'**orchestrateur** (une boucle Python) donne la parole aux agents à tour de r�
 | **Règles des échecs** | `chess` (python-chess) | Coups légaux, échec, mat, pat, roque, promotion, nulles… Aucune règle codée à la main. |
 | **Serveur web** | FastAPI + uvicorn | Deux routes : `POST /api/partie` (nouvelle partie) et `GET /api/etat` (état de la partie). Sert aussi le front. |
 | **Configuration** | `python-dotenv` | Lit les clés et le choix des fournisseurs dans `backend/.env`. |
-| **Front-end** | HTML + CSS + JavaScript, sans framework | Plateau en grille CSS avec pièces Unicode, rafraîchi chaque seconde. |
+| **Front-end** | HTML + CSS + JavaScript, sans framework | Style arcade pixel. Échiquier de taille fixe (cases de 80 px, réglables avec `--case` dans `style.css`), pièces SVG transformées en pixel art dans le navigateur, rafraîchi chaque seconde. Journal des agents dans un tiroir (bouton en haut). |
 | **Voix** | Web Speech API du navigateur (`speechSynthesis`) | Lit à voix haute les commentaires de `parler()`. Gratuit, sans clé. |
 
 ### Les fichiers
@@ -85,9 +85,10 @@ echecs-agents/
 │   ├── requirements.txt   ← dépendances Python
 │   └── .env.example       ← modèle de configuration
 └── frontend/
-    ├── index.html
+    ├── index.html          # camps à gauche, échiquier au centre, Commentateur et coups à droite
     ├── app.js
-    └── style.css
+    ├── style.css           # --case en haut du fichier = taille d'une case
+    └── pieces/             # pièces SVG « cburnett » (licence GPLv2+, voir pieces/LICENCE.md)
 ```
 
 ---

@@ -1,84 +1,362 @@
-* { box-sizing: border-box; }
+/* Style « arcade pixel » : blocs crème aux gros contours noirs (coins coupés), ombres dures décalées,
+   police pixel, échiquier turquoise et crème dans un cadre sombre. */
+:root {
+  --case: 80px;            /* TAILLE FIXE d'une case : le plateau fait 8 × --case (640 px). Changer ici pour tout redimensionner. */
+  --plateau: calc(8 * var(--case));
+  --hauteur: calc(var(--plateau) + 24px + 2 * 20px);   /* hauteur des 3 panneaux : plateau + coordonnées + marges */
+
+  --fond: #10262c;
+  --fond-motif: #15323a;
+  --trait: #0b1418;        /* contours noirs des blocs */
+  --ombre: rgba(0, 0, 0, .45);
+  --creme: #fff4dc;
+  --creme-fonce: #f1dfb6;
+  --blanc: #fffdf7;
+  --encre: #22223b;
+  --encre-douce: #66637a;
+  --corail: #ff6b57;       /* boutons, camp qui a le trait */
+  --menthe: #4fd1a5;
+  --ciel: #3d8fe0;
+  --soleil: #ffc94a;
+  --ecran: #0f1c21;        /* fond des « écrans » : état de la partie, coups, journal */
+  --case-claire: #f6e7c1;
+  --case-sombre: #3f9c86;
+  --police: "Pixelify Sans", "Courier New", monospace;
+  --police-ecran: "VT323", "Courier New", monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--encre-douce) transparent; }
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  background: #1b1d23;
-  color: #e8e6e3;
-}
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 1rem 1.5rem;
-  background: #24272f;
-}
-
-h1 { margin: 0; font-size: 1.5rem; }
-h2 { margin: 0 0 .5rem; font-size: 1.05rem; color: #f0c674; }
-
-.actions { display: flex; align-items: center; gap: 1rem; }
-
-button {
-  padding: .6rem 1.2rem;
-  border: none;
-  border-radius: 6px;
-  background: #f0c674;
-  color: #1b1d23;
-  font-weight: bold;
-  cursor: pointer;
-}
-button:hover { background: #ffd98a; }
-button:focus-visible, input:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
-
-main {
-  display: grid;
-  grid-template-columns: auto 1fr 1fr;
-  gap: 1.5rem;
-  padding: 1.5rem;
-}
-@media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-
-.colonne { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
-
-/* Plateau */
-.plateau {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  width: min(90vw, 480px);
-  aspect-ratio: 1;
-  border: 4px solid #3a3f4b;
-}
-.case { display: flex; align-items: center; justify-content: center; font-size: min(9vw, 44px); line-height: 1; }
-.claire { background: #eed9b6; }
-.sombre { background: #b58863; }
-.marquee { box-shadow: inset 0 0 0 100px rgba(240, 220, 60, .45); }
-.p-blanc { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
-.p-noir { color: #111; }
-
-/* Équipes */
-.equipe { background: #24272f; border-radius: 8px; padding: .75rem 1rem; width: min(90vw, 480px); }
-.equipe h2 { margin: 0; }
-.fournisseurs { margin: .25rem 0; font-size: .85rem; color: #a9adb6; }
-.plan { margin: 0; }
-.statut { margin: 0; font-weight: bold; }
-
-/* Listes */
-.liste {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 60vh;
-  overflow-y: auto;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: .4rem;
+  color: var(--creme);
+  background-color: var(--fond);
+  /* quadrillage discret, comme une grille de pixels */
+  background-image:
+    linear-gradient(var(--fond-motif) 2px, transparent 2px),
+    linear-gradient(90deg, var(--fond-motif) 2px, transparent 2px);
+  background-size: 32px 32px;
+  font: 16px/1.4 var(--police);
 }
-.liste li { background: #24272f; border-radius: 6px; padding: .5rem .75rem; overflow-wrap: anywhere; }
-.liste li:first-child { border-left: 3px solid #f0c674; }
-.journal li { font-family: ui-monospace, monospace; font-size: .85rem; }
-.journal strong { color: #8ab4f8; }
-.coups { margin: 0; line-height: 1.6; }
+
+h1, h2, p, ol { margin: 0; }
+ol { padding: 0; list-style: none; }
+
+/* Bloc « pixel » : contour noir de 4 px aux coins coupés + ombre dure décalée, sans arrondi */
+.panneau, .annonce-carte, .bulle {
+  box-shadow:
+    -4px 0 0 0 var(--trait), 4px 0 0 0 var(--trait), 0 -4px 0 0 var(--trait), 0 4px 0 0 var(--trait),
+    8px 8px 0 0 var(--ombre);
+}
+
+/* ── Barre du haut ─────────────────────────────────────────────────────────── */
+
+.barre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 14px 32px;
+}
+.marque { display: flex; align-items: center; gap: 10px; }
+.logo { font: 34px/1 "Noto Sans Symbols 2", "Segoe UI Symbol", serif; color: var(--soleil); text-shadow: 3px 3px 0 var(--trait); }
+.barre h1 { font-size: 1.6rem; font-weight: 700; text-shadow: 3px 3px 0 var(--trait); }
+.barre h1 span { color: var(--soleil); }
+
+.actions { display: flex; align-items: center; gap: 18px; }
+.interrupteur { display: flex; align-items: center; gap: 8px; font-size: 18px; cursor: pointer; }
+.interrupteur input { accent-color: var(--corail); width: 18px; height: 18px; }
+
+.bouton {
+  margin: 3px;
+  padding: 7px 16px;
+  border: none;
+  border-radius: 0;
+  background: var(--corail);
+  color: var(--encre);
+  font: 600 17px var(--police);
+  cursor: pointer;
+  box-shadow:
+    -3px 0 0 0 var(--trait), 3px 0 0 0 var(--trait), 0 -3px 0 0 var(--trait), 0 3px 0 0 var(--trait),
+    inset -3px -3px 0 0 rgba(0, 0, 0, .2), inset 3px 3px 0 0 rgba(255, 255, 255, .35),
+    5px 5px 0 0 var(--ombre);
+}
+.bouton:hover { filter: brightness(1.08); }
+.bouton:active { transform: translate(4px, 4px); box-shadow: -3px 0 0 0 var(--trait), 3px 0 0 0 var(--trait), 0 -3px 0 0 var(--trait), 0 3px 0 0 var(--trait); }
+.bouton.secondaire { background: var(--creme); }
+.bouton.petit { padding: 3px 12px; font-size: 15px; }
+.bouton:focus-visible, input:focus-visible { outline: 3px dashed var(--soleil); outline-offset: 6px; }
+
+.point-nouveau { display: inline-block; width: 8px; height: 8px; margin-left: 6px; background: var(--corail); box-shadow: 0 0 0 2px var(--trait); vertical-align: 1px; }
+.point-nouveau[hidden] { display: none; }
+
+/* ── Disposition : camps | échiquier | commentateur + coups ────────────────── */
+
+.scene {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) auto minmax(290px, 360px);
+  grid-template-areas: "camps echiquier droite";
+  justify-content: center;
+  gap: 32px;
+  padding: 10px 32px 36px;
+}
+
+.panneau {
+  height: var(--hauteur);          /* les 3 panneaux ont exactement la hauteur de l'échiquier */
+  min-height: 0;
+  background: var(--creme);
+  color: var(--encre);
+}
+.titre-panneau { font-size: 15px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--encre-douce); }
+
+/* ── L'échiquier (taille fixe) dans son cadre ──────────────────────────────── */
+
+.echiquier-panneau {
+  grid-area: echiquier;
+  padding: 20px 20px 20px 8px;
+  background: #0c1d22;
+  box-shadow:
+    -4px 0 0 0 var(--trait), 4px 0 0 0 var(--trait), 0 -4px 0 0 var(--trait), 0 4px 0 0 var(--trait),
+    inset 0 0 0 6px #173a43, 8px 8px 0 0 var(--ombre);
+}
+
+.echiquier { display: grid; grid-template-columns: 24px var(--plateau); grid-template-rows: var(--plateau) 24px; }
+.rangs, .colonnes { display: grid; color: var(--creme-fonce); font: 22px/1 var(--police-ecran); }
+.rangs { grid-template-rows: repeat(8, var(--case)); align-items: center; }
+.colonnes { grid-column: 2; grid-template-columns: repeat(8, var(--case)); justify-items: center; align-items: end; }
+
+.plateau-cadre { position: relative; box-shadow: 0 0 0 4px var(--trait); }
+
+.plateau {
+  display: grid;
+  grid-template-columns: repeat(8, var(--case));   /* 8 colonnes de --case : toutes les cases font la même taille */
+  grid-template-rows: repeat(8, var(--case));
+  width: var(--plateau);
+  height: var(--plateau);
+}
+
+.case { position: relative; }
+.claire { background: var(--case-claire); }
+.sombre { background: var(--case-sombre); }
+/* dernier coup : cadre jaune pixel + voile jaune */
+.marquee { box-shadow: inset 0 0 0 4px var(--soleil), inset 0 0 0 999px rgba(255, 201, 74, .35); }
+.case.echec { background: var(--corail); box-shadow: inset 0 0 0 4px #b8382a; }
+
+.piece {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;      /* agrandit les pièces pixel sans les lisser */
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, .25));
+}
+
+/* La pièce qui vient d'être jouée glisse depuis sa case de départ (--dx, --dy posés par app.js) */
+.piece.arrive { z-index: 5; animation: glisse-piece .45s steps(9); }
+@keyframes glisse-piece { from { transform: translate(var(--dx), var(--dy)); } }
+
+/* Annonce par-dessus le plateau : en attente, fin de partie, erreur */
+.annonce { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(11, 20, 24, .65); }
+.annonce[hidden] { display: none; }
+.annonce-carte {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 78%;
+  padding: 24px 32px;
+  background: var(--creme);
+  color: var(--encre);
+  text-align: center;
+  animation: entree-gauche .5s steps(6);
+}
+.annonce-titre { font-size: 2rem; font-weight: 700; color: var(--corail); text-shadow: 3px 3px 0 var(--trait); text-wrap: balance; }
+.annonce-texte { font-size: 18px; color: var(--encre-douce); text-wrap: balance; overflow-wrap: anywhere; }
+.annonce-carte .bouton { margin-top: 10px; }
+
+/* ── Les deux camps (panneau de gauche) ────────────────────────────────────── */
+
+.camps {
+  grid-area: camps;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  overflow-y: auto;          /* sécurité si un plan très long ne tient pas */
+}
+
+.camp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 3px solid var(--trait);
+  background: var(--creme-fonce);
+  box-shadow: 4px 4px 0 0 rgba(0, 0, 0, .18);
+}
+.camp.bas { flex-direction: column-reverse; }   /* blancs : nom en bas, près de leur côté du plateau */
+.camp.actif { background: #ffe0a6; box-shadow: 4px 4px 0 0 var(--corail); }
+
+.camp-tete { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 10px; }
+.camp-avatar { width: 52px; height: 52px; padding: 5px; border: 3px solid var(--trait); background: var(--case-sombre); image-rendering: pixelated; }
+#camp-noir .camp-avatar { background: var(--case-claire); }
+.camp-nom { font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
+.camp-ia { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.puce { padding: 0 6px; white-space: nowrap; background: var(--encre); color: var(--creme-fonce); font: 17px/1.25 var(--police-ecran); }
+.puce b { color: var(--soleil); font-weight: 400; }
+
+.reflexion { position: absolute; top: 8px; right: 10px; visibility: hidden; color: var(--corail); font-size: 14px; font-weight: 700; }
+.camp.actif .reflexion { visibility: visible; }
+.camp.bas .reflexion { top: auto; bottom: 8px; }   /* blancs : à côté du nom, en bas de la carte */
+.reflexion i { font-style: normal; animation: clignote 1.2s steps(1) infinite; }
+.reflexion i:nth-child(2) { animation-delay: .2s; }
+.reflexion i:nth-child(3) { animation-delay: .4s; }
+
+.prises { display: flex; align-items: center; align-self: flex-start; min-height: 28px; }
+.prises:not(:empty) { padding: 2px 10px 2px 4px; border: 2px solid var(--trait); background: var(--case-claire); }
+.prises img { width: 24px; height: 24px; margin-right: -6px; image-rendering: pixelated; }
+.prises .avance { margin-left: 14px; color: var(--encre); font: 20px/1 var(--police-ecran); }
+
+.plan-boite { padding: 8px 10px; border: 3px solid var(--trait); background: var(--blanc); }
+.plan-etiquette { color: var(--ciel); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.plan {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.plan.apparait { animation: entree-gauche .45s steps(5); }
+
+/* « Écran » de l'état de la partie, au milieu des deux camps */
+.etat-partie { padding: 12px 10px; border: 3px solid var(--trait); background: var(--ecran); text-align: center; }
+.trait { color: var(--menthe); font: 30px/1.1 var(--police-ecran); text-transform: uppercase; }
+body.en-cours .trait::after { content: "_"; animation: clignote 1s steps(1) infinite; }
+.detail { color: var(--creme-fonce); font: 19px/1.2 var(--police-ecran); overflow-wrap: anywhere; }
+.etat-partie.erreur .trait { color: var(--corail); }
+
+/* ── Panneau de droite : Commentateur et coups ─────────────────────────────── */
+
+.droite { grid-area: droite; display: flex; flex-direction: column; overflow: hidden; }
+
+.commentateur {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  max-height: 64%;
+  padding: 16px;
+  border-bottom: 4px solid var(--trait);
+}
+.commentateur-tete { display: flex; align-items: center; gap: 14px; }
+.nom-commentateur { font-size: 1.35rem; font-weight: 700; }
+.sous-titre { color: var(--encre-douce); font-size: 14px; }
+.en-direct { font-weight: 700; text-transform: uppercase; }
+body.en-cours .en-direct { color: var(--corail); animation: clignote 1.2s steps(1) infinite; }
+
+.avatar { position: relative; flex: none; width: 76px; height: 76px; border: 3px solid var(--trait); box-shadow: 4px 4px 0 0 rgba(0, 0, 0, .2); }
+.avatar svg { display: block; width: 100%; height: 100%; }
+.avatar::after { content: ""; position: absolute; inset: -9px; border: 3px solid var(--corail); opacity: 0; }
+.avatar .bouche, .avatar .ondes { opacity: 0; }
+.avatar .bouche { transform-box: fill-box; transform-origin: center; }
+.avatar.parle .sourire { opacity: 0; }
+.avatar.parle .bouche { opacity: 1; animation: parler .3s steps(2) infinite alternate; }
+.avatar.parle .ondes { opacity: 1; animation: clignote .8s steps(1) infinite; }
+.avatar.parle::after { animation: clignote .6s steps(1) infinite; }
+
+/* Bulle du dernier commentaire, avec une pointe en escalier vers le portrait */
+.bulle { position: relative; flex: none; min-height: 96px; margin: 0 4px; padding: 14px 16px; background: var(--blanc); }
+.bulle::before, .bulle::after { content: ""; position: absolute; background: var(--blanc); border: 4px solid var(--trait); border-bottom: none; }
+.bulle::before { top: -12px; left: 26px; width: 24px; height: 12px; }
+.bulle::after { top: -20px; left: 34px; width: 8px; height: 12px; border-bottom: none; }
+.bulle.entree { animation: entree-gauche .5s steps(6); }
+.bulle-texte { font-size: 19px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.bulle-vide { color: var(--encre-douce); }
+.bulle-voix { margin-top: 8px; color: var(--corail); font-size: 14px; font-weight: 600; }
+
+/* Chaque mot arrive l'un après l'autre (--i = numéro du mot, posé par app.js) */
+.mot { display: inline-block; animation: mot .35s steps(3) both; animation-delay: calc(var(--i) * 55ms); }
+
+.anciens { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.anciens li { padding: 4px 10px; border-left: 4px solid var(--creme-fonce); color: var(--encre-douce); font-size: 14px; overflow-wrap: anywhere; }
+.anciens li:first-child { animation: descend .4s steps(4) both; }
+
+.coups-zone { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; padding: 14px 16px 16px; }
+.coups { flex: 1; overflow-y: auto; border: 3px solid var(--trait); background: var(--ecran); color: var(--creme); font: 21px/1.35 var(--police-ecran); }
+.coups li { display: grid; grid-template-columns: 44px 1fr 1fr; padding: 1px 12px; }
+.coups li:nth-child(odd) { background: rgba(255, 255, 255, .04); }
+.coups .num { color: var(--menthe); }
+.coups .coup { justify-self: start; padding: 0 6px; }
+.coups .coup.dernier { background: var(--soleil); color: var(--encre); }
+.coups .vide { padding: 4px 12px; color: var(--creme-fonce); }
+
+/* ── Journal des agents (tiroir) ───────────────────────────────────────────── */
+
+.tiroir {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 94vw);
+  border-left: 4px solid var(--trait);
+  background: var(--ecran);
+  box-shadow: -8px 0 0 0 var(--ombre);
+  transform: translateX(105%);
+  transition: transform .3s steps(6);
+}
+.tiroir.ouvert { transform: none; }
+.tiroir-tete { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 4px solid var(--trait); background: var(--creme); }
+.tiroir-aide { padding: 10px 16px 0; color: var(--creme-fonce); font: 18px/1.2 var(--police-ecran); }
+
+.journal { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 16px; overflow-y: auto; font: 18px/1.2 var(--police-ecran); }
+.journal li { display: grid; grid-template-columns: 130px 1fr; gap: 8px; padding: 5px 8px; border-left: 4px solid transparent; background: rgba(255, 255, 255, .04); overflow-wrap: anywhere; }
+.journal li.message { border-left-color: var(--ciel); }
+.journal li.erreur { border-left-color: var(--corail); }
+.journal li.erreur .texte { color: #ffb0a5; }
+.agent { justify-self: start; align-self: start; padding: 0 5px; color: var(--encre); }
+.agent-stratege { background: #8cc4ff; }
+.agent-joueur { background: var(--menthe); }
+.agent-commentateur { background: var(--soleil); }
+.agent-orchestrateur { background: var(--creme-fonce); }
+
+/* ── Animations (en « steps » : mouvement saccadé façon jeu rétro) ─────────── */
+
+@keyframes entree-gauche { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes mot { from { opacity: 0; transform: translateY(10px); } }
+@keyframes descend { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes clignote { 50% { opacity: 0; } }
+@keyframes parler { from { transform: scaleY(.3); } to { transform: scaleY(1.1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ── Écrans plus petits : cases un peu plus petites, mais toujours de taille fixe ── */
+
+@media (max-height: 860px), (max-width: 1360px) {
+  :root { --case: 70px; }        /* plateau de 560 px (écran de portable, vidéoprojecteur) */
+}
+
+@media (max-width: 1260px) {     /* l'échiquier en haut, les panneaux en dessous */
+  .scene { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "echiquier echiquier" "camps droite"; }
+  .echiquier-panneau { justify-self: center; }
+}
+
+@media (max-width: 760px) {      /* téléphone : seul cas où les cases s'adaptent à l'écran */
+  :root { --case: calc((100vw - 80px) / 8); }
+  .scene { grid-template-columns: minmax(0, 1fr); grid-template-areas: "echiquier" "camps" "droite"; padding: 8px 16px 24px; }
+  .panneau { height: auto; }
+  .droite { max-height: 80vh; }
+}

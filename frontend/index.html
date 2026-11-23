@@ -4,45 +4,153 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Échecs multi-agent</title>
+  <!-- Polices Google. Sans internet, la page marche quand même avec les polices du système. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Polices pixel : Pixelify Sans (textes) et VT323 (écrans : état, coups, journal) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=VT323&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <h1>♞ Échecs multi-agent</h1>
+  <header class="barre">
+    <div class="marque">
+      <span class="logo" aria-hidden="true">♞&#xFE0E;</span>
+      <h1>Échecs <span>multi-agent</span></h1>
+    </div>
     <div class="actions">
-      <label><input type="checkbox" id="voix" checked> Voix du commentateur</label>
-      <button id="nouvelle">Nouvelle partie</button>
+      <label class="interrupteur"><input type="checkbox" id="voix" checked> Voix</label>
+      <button id="bouton-journal" class="bouton secondaire" aria-expanded="false" aria-controls="tiroir-journal">
+        Journal des agents <span id="journal-nouveau" class="point-nouveau" hidden></span>
+      </button>
+      <button id="nouvelle" class="bouton">Nouvelle partie</button>
     </div>
   </header>
 
-  <main>
-    <section class="colonne">
-      <div class="equipe">
-        <h2>♚ Noirs</h2>
-        <p class="fournisseurs" id="f-noir"></p>
-        <p class="plan">Plan : <span id="plan-noir">…</span></p>
+  <main class="scene">
+    <!-- Gauche : les deux camps, noirs en haut et blancs en bas comme sur le plateau -->
+    <aside class="panneau camps" aria-label="Les deux camps">
+      <div class="camp" id="camp-noir">
+        <div class="camp-tete">
+          <img class="camp-avatar" src="pieces/bK.svg" data-piece="k" alt="">
+          <div class="camp-identite">
+            <p class="camp-nom">Noirs</p>
+            <p class="camp-ia" id="ia-noir"></p>
+          </div>
+          <span class="reflexion">réfléchit<i>.</i><i>.</i><i>.</i></span>
+        </div>
+        <div class="prises" id="prises-noir"></div>
+        <div class="plan-boite">
+          <p class="plan-etiquette">Plan du Stratège</p>
+          <p class="plan" id="plan-noir"></p>
+        </div>
       </div>
-      <div id="plateau" class="plateau" aria-label="Plateau d'échecs"></div>
-      <div class="equipe">
-        <h2>♔ Blancs</h2>
-        <p class="fournisseurs" id="f-blanc"></p>
-        <p class="plan">Plan : <span id="plan-blanc">…</span></p>
+
+      <div class="etat-partie" role="status">
+        <p id="trait" class="trait">Connexion…</p>
+        <p id="detail" class="detail"></p>
       </div>
-      <p id="statut" class="statut" role="status"></p>
+
+      <div class="camp bas" id="camp-blanc">
+        <div class="camp-tete">
+          <img class="camp-avatar" src="pieces/wK.svg" data-piece="K" alt="">
+          <div class="camp-identite">
+            <p class="camp-nom">Blancs</p>
+            <p class="camp-ia" id="ia-blanc"></p>
+          </div>
+          <span class="reflexion">réfléchit<i>.</i><i>.</i><i>.</i></span>
+        </div>
+        <div class="prises" id="prises-blanc"></div>
+        <div class="plan-boite">
+          <p class="plan-etiquette">Plan du Stratège</p>
+          <p class="plan" id="plan-blanc"></p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Centre : l'échiquier, taille fixe, coordonnées autour -->
+    <section class="panneau echiquier-panneau" aria-label="Échiquier">
+      <div class="echiquier">
+        <ol class="rangs" aria-hidden="true"><li>8</li><li>7</li><li>6</li><li>5</li><li>4</li><li>3</li><li>2</li><li>1</li></ol>
+        <div class="plateau-cadre">
+          <div id="plateau" class="plateau"></div>
+          <div id="annonce" class="annonce" hidden>
+            <div class="annonce-carte">
+              <p id="annonce-titre" class="annonce-titre"></p>
+              <p id="annonce-texte" class="annonce-texte"></p>
+              <button id="annonce-bouton" class="bouton">Nouvelle partie</button>
+            </div>
+          </div>
+        </div>
+        <ol class="colonnes" aria-hidden="true"><li>a</li><li>b</li><li>c</li><li>d</li><li>e</li><li>f</li><li>g</li><li>h</li></ol>
+      </div>
     </section>
 
-    <section class="colonne">
-      <h2>🎙️ Commentateur</h2>
-      <ul id="commentaires" class="liste"></ul>
-      <h2>Coups</h2>
-      <p id="coups" class="coups">—</p>
-    </section>
+    <!-- Droite : le Commentateur, puis la liste des coups -->
+    <aside class="panneau droite">
+      <section class="commentateur" aria-labelledby="titre-commentateur">
+        <div class="commentateur-tete">
+          <div id="avatar" class="avatar">
+            <!-- Portrait du commentateur, dessiné en SVG : la bouche et les ondes s'animent quand il parle -->
+            <svg viewBox="0 0 120 120" shape-rendering="crispEdges" role="img" aria-label="Portrait du commentateur avec son casque micro">
+              <defs>
+                <clipPath id="rond-avatar"><rect width="120" height="120"/></clipPath>
+              </defs>
+              <rect width="120" height="120" fill="#5aa9ff"/>
+              <rect y="96" width="120" height="24" fill="#4892e6"/>
+              <g clip-path="url(#rond-avatar)">
+                <path d="M14 124 C16 94 38 84 60 84 C82 84 104 94 106 124 Z" fill="#2b3955"/>
+                <path d="M48 85 L60 104 L72 85 Z" fill="#f2f2ee"/>
+                <path d="M57 90 L63 90 L64 106 L60 111 L56 106 Z" fill="#c9393a"/>
+                <rect x="53" y="70" width="14" height="16" rx="4" fill="#dca582"/>
+              </g>
+              <ellipse cx="60" cy="54" rx="22" ry="25" fill="#f0c29d"/>
+              <path d="M37 52 C34 30 50 23 62 24 C77 25 88 34 83 53 C80 43 71 37 60 38 C49 39 41 44 37 52 Z" fill="#3a2a20"/>
+              <path d="M47 49 L55 48" stroke="#3a2a20" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M65 48 L73 49" stroke="#3a2a20" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="51" cy="55" r="2.7" fill="#1f1f22"/>
+              <circle cx="69" cy="55" r="2.7" fill="#1f1f22"/>
+              <path class="sourire" d="M52 66 Q60 72 68 66" stroke="#8a3b2e" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              <ellipse class="bouche" cx="60" cy="68" rx="5.5" ry="3.5" fill="#7a2e25"/>
+              <path d="M35 54 C35 21 85 21 85 54" stroke="#15171c" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <rect x="30" y="47" width="10" height="17" rx="4" fill="#15171c"/>
+              <rect x="80" y="47" width="10" height="17" rx="4" fill="#15171c"/>
+              <path d="M37 63 C38 74 44 77 50 73" stroke="#15171c" stroke-width="3" fill="none" stroke-linecap="round"/>
+              <circle cx="51.5" cy="72" r="3.6" fill="#ff6b57"/>
+              <g class="ondes" stroke="#fff4dc" stroke-width="3" fill="none" stroke-linecap="round">
+                <path d="M95 48 Q101 57 95 66"/>
+                <path d="M102 42 Q111 57 102 72"/>
+              </g>
+            </svg>
+          </div>
+          <div>
+            <h2 id="titre-commentateur" class="nom-commentateur">Le Commentateur</h2>
+            <p class="sous-titre"><span class="en-direct">● En direct</span> · agent IA</p>
+          </div>
+        </div>
 
-    <section class="colonne">
-      <h2>Journal des agents</h2>
-      <ul id="journal" class="liste journal"></ul>
-    </section>
+        <!-- Le dernier commentaire en grand, les précédents en dessous -->
+        <div id="bulle" class="bulle" aria-live="polite">
+          <p class="bulle-vide">J'attends le premier moment fort de la partie…</p>
+        </div>
+        <ol id="anciens" class="anciens" aria-label="Commentaires précédents"></ol>
+      </section>
+
+      <section class="coups-zone" aria-labelledby="titre-coups">
+        <h2 id="titre-coups" class="titre-panneau">Coups</h2>
+        <ol id="coups" class="coups"></ol>
+      </section>
+    </aside>
   </main>
+
+  <!-- Journal des agents : un tiroir qu'on ouvre et ferme avec le bouton du haut -->
+  <aside id="tiroir-journal" class="tiroir" aria-labelledby="titre-journal" inert>
+    <div class="tiroir-tete">
+      <h2 id="titre-journal" class="titre-panneau">Journal des agents</h2>
+      <button id="fermer-journal" class="bouton secondaire petit">Fermer</button>
+    </div>
+    <p class="tiroir-aide">→ message entre agents · ✓ / ✗ résultat d'un outil · le plus récent en haut</p>
+    <ol id="journal" class="journal"></ol>
+  </aside>
 
   <script src="app.js"></script>
 </body>

@@ -63,7 +63,9 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 - **Agents** : **LangChain** (obligatoire, demandé par le prof). Chaque agent = `create_agent(modèle, tools=[...], system_prompt=...)`, chaque outil = une fonction décorée `@tool`. LangChain gère la boucle LLM ↔ outils (LangGraph en dessous).
 - **Modèles** : `langchain-openai` (`ChatOpenAI` avec l'adresse du fournisseur choisi), ou `FauxLLM` en mode mock.
 - **Backend** : Python 3.10+, FastAPI + uvicorn, `chess` (python-chess : toutes les règles, coups légaux, échec, mat, roque…). Stockfish optionnel pour `analyser_position()`.
-- **Front-end** : une page HTML + JS + CSS servie par FastAPI. Plateau dessiné en grille CSS avec les pièces Unicode (♔♕…), sans librairie. Affiche : plateau, plan de chaque Stratège, coups joués, commentaires (+ voix).
+- **Front-end** : une page HTML + JS + CSS servie par FastAPI, sans librairie. Style « arcade pixel » original (polices Pixelify Sans et VT323, blocs crème aux contours noirs à coins coupés, ombres dures, animations en `steps()`), demandé par l'utilisateur. Ne pas recopier l'interface d'un jeu existant : rester sur un style original. Disposition : camps à gauche (LLM de chaque rôle, pièces prises, plan du Stratège), échiquier au centre, Commentateur (portrait SVG animé, bulle avec texte qui glisse mot par mot) et coups à droite. Journal des agents dans un tiroir qu'on ouvre avec un bouton.
+- **L'échiquier a une taille FIXE** (`--case: 80px` en haut de `style.css`, 70 px sur petit écran) : demande forte de l'utilisateur, ne jamais le rendre extensible (les cases s'agrandissaient). Seule exception : les téléphones.
+- Pièces : images SVG « cburnett » dans `frontend/pieces/` (licence GPLv2+, attribution dans `pieces/LICENCE.md`), transformées en pixel art au chargement par `pixeliser()` dans `app.js` (dessin 32 × 32 sur un canvas, 2 couleurs, affiché avec `image-rendering: pixelated`). Si ça échoue, les SVG normaux restent affichés.
 - Mise à jour du front : il interroge `GET /api/etat` toutes les secondes (simple ; passer en WebSocket seulement si besoin).
 
 ## Structure
@@ -87,9 +89,10 @@ echecs-agents/
     requirements.txt
     .env.example       # modèle de configuration à copier en .env
   frontend/
-    index.html         # plateau, plans des Stratèges, commentaires, coups, journal des agents
+    index.html         # camps | échiquier | commentateur + coups ; journal des agents en tiroir
     app.js
-    style.css
+    style.css          # --case = taille fixe d'une case
+    pieces/            # pièces SVG cburnett (GPLv2+, voir LICENCE.md)
 ```
 
 Un outil = une fonction Python décorée `@tool` dans le fichier de l'agent. Son nom, sa docstring et ses paramètres typés sont envoyés au LLM : la docstring doit être claire, c'est le mode d'emploi de l'outil pour le LLM.
