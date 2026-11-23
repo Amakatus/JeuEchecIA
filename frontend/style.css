@@ -80,6 +80,7 @@ ol { padding: 0; list-style: none; }
   background: var(--corail);
   color: var(--encre);
   font: 600 17px var(--police);
+  white-space: nowrap;     /* le texte d'un bouton reste sur une ligne */
   cursor: pointer;
   box-shadow:
     -3px 0 0 0 var(--trait), 3px 0 0 0 var(--trait), 0 -3px 0 0 var(--trait), 0 3px 0 0 var(--trait),
@@ -89,6 +90,8 @@ ol { padding: 0; list-style: none; }
 .bouton:hover { filter: brightness(1.08); }
 .bouton:active { transform: translate(4px, 4px); box-shadow: -3px 0 0 0 var(--trait), 3px 0 0 0 var(--trait), 0 -3px 0 0 var(--trait), 0 3px 0 0 var(--trait); }
 .bouton.secondaire { background: var(--creme); }
+.bouton[hidden] { display: none; }
+.bouton:disabled { opacity: .6; cursor: wait; }
 .bouton.petit { padding: 3px 12px; font-size: 15px; }
 .bouton:focus-visible, input:focus-visible { outline: 3px dashed var(--soleil); outline-offset: 6px; }
 
@@ -160,7 +163,7 @@ ol { padding: 0; list-style: none; }
 }
 
 /* La pièce qui vient d'être jouée glisse depuis sa case de départ (--dx, --dy posés par app.js) */
-.piece.arrive { z-index: 5; animation: glisse-piece .45s steps(9); }
+.piece.arrive { z-index: 5; animation: glisse-piece .35s cubic-bezier(.25, .8, .25, 1); }
 @keyframes glisse-piece { from { transform: translate(var(--dx), var(--dy)); } }
 
 /* Annonce par-dessus le plateau : en attente, fin de partie, erreur */
@@ -299,7 +302,7 @@ body.en-cours .en-direct { color: var(--corail); animation: clignote 1.2s steps(
 .coups .num { color: var(--menthe); }
 .coups .coup { justify-self: start; padding: 0 6px; }
 .coups .coup.dernier { background: var(--soleil); color: var(--encre); }
-.coups .vide { padding: 4px 12px; color: var(--creme-fonce); }
+.coups .vide { display: block; padding: 4px 12px; color: var(--creme-fonce); }
 
 /* ── Journal des agents (tiroir) ───────────────────────────────────────────── */
 
@@ -314,7 +317,7 @@ body.en-cours .en-direct { color: var(--corail); animation: clignote 1.2s steps(
   background: var(--ecran);
   box-shadow: -8px 0 0 0 var(--ombre);
   transform: translateX(105%);
-  transition: transform .3s steps(6);
+  transition: transform .25s ease-out;
 }
 .tiroir.ouvert { transform: none; }
 .tiroir-tete { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 4px solid var(--trait); background: var(--creme); }
@@ -331,7 +334,7 @@ body.en-cours .en-direct { color: var(--corail); animation: clignote 1.2s steps(
 .agent-commentateur { background: var(--soleil); }
 .agent-orchestrateur { background: var(--creme-fonce); }
 
-/* ── Animations (en « steps » : mouvement saccadé façon jeu rétro) ─────────── */
+/* ── Animations (les textes en « steps », un peu saccadés façon jeu rétro) ─── */
 
 @keyframes entree-gauche { from { opacity: 0; transform: translateX(-36px); } }
 @keyframes mot { from { opacity: 0; transform: translateY(10px); } }

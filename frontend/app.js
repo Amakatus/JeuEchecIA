@@ -148,12 +148,17 @@ function compterPrises(fen) {
 // ── Les deux camps ────────────────────────────────────────────────────────────
 
 function afficherCamp(camp, etat, prises) {
-  // Quel LLM joue chaque rôle du camp
-  $(`ia-${camp}`).replaceChildren(...["stratege", "joueur"].map((role) => {
-    const puce = element("span", "puce", `${NOMS_AGENTS[role]} `);
-    puce.append(element("b", "", etat.fournisseurs[`${role}_${camp}`] || "?"));
-    return puce;
-  }));
+  // Quel LLM joue chaque rôle du camp (redessiné seulement s'il change, pour éviter tout clignotement)
+  const ia = $(`ia-${camp}`);
+  const fournisseurs = ["stratege", "joueur"].map((role) => etat.fournisseurs[`${role}_${camp}`] || "?");
+  if (ia.dataset.affiche !== fournisseurs.join()) {
+    ia.dataset.affiche = fournisseurs.join();
+    ia.replaceChildren(...["stratege", "joueur"].map((role, i) => {
+      const puce = element("span", "puce", `${NOMS_AGENTS[role]} `);
+      puce.append(element("b", "", fournisseurs[i]));
+      return puce;
+    }));
+  }
 
   const plan = $(`plan-${camp}`);
   const texte = etat.plans[camp] || "En attente du premier plan…";
@@ -163,10 +168,16 @@ function afficherCamp(camp, etat, prises) {
     rejouer(plan, "apparait");       // le nouveau plan glisse en place
   }
 
+  // Pièces prises et avance, redessinées seulement quand elles changent
   const adverse = camp === "blanc" ? "noir" : "blanc";
   const avance = prises[camp].points - prises[adverse].points;
-  $(`prises-${camp}`).replaceChildren(...prises[camp].prises.map((lettre) => imagePiece(lettre)));
-  if (avance > 0) $(`prises-${camp}`).append(element("span", "avance", `+${avance}`));
+  const zone = $(`prises-${camp}`);
+  const signature = prises[camp].prises.join("") + avance + (IMAGES_PIXEL.K ? "pixel" : "");
+  if (zone.dataset.affiche !== signature) {
+    zone.dataset.affiche = signature;
+    zone.replaceChildren(...prises[camp].prises.map((lettre) => imagePiece(lettre)));
+    if (avance > 0) zone.append(element("span", "avance", `+${avance}`));
+  }
 
   $(`camp-${camp}`).classList.toggle("actif", etat.statut === "en cours" && etat.trait === camp);
 }
@@ -291,7 +302,8 @@ function afficherStatut(etat, nbDemiCoups) {
   } else if (etat.statut === "terminée") {
     trait = "Partie terminée";
     detail = etat.resultat;
-    titre = etat.resultat.includes("échec et mat") ? "Échec et mat !" : "Partie terminée";
+    titre = etat.resultat.includes("échec et mat") ? "Échec et mat !" :
+            etat.resultat === "partie arrêtée" ? "Partie arrêtée" : "Partie terminée";
     texte = etat.resultat;
   } else if (erreur) {
     trait = "Erreur";
@@ -306,6 +318,14 @@ function afficherStatut(etat, nbDemiCoups) {
   }
   $("trait").textContent = trait;
   $("detail").textContent = detail;
+
+  // « Quitter la partie » : visible seulement pendant une partie
+  const quitter = $("quitter");
+  quitter.hidden = etat.statut !== "en cours";
+  if (quitter.hidden) {
+    quitter.disabled = false;
+    quitter.textContent = "Quitter la partie";
+  }
 
   $("annonce").hidden = !titre;
   $("annonce").classList.toggle("erreur", erreur);
@@ -362,7 +382,17 @@ async function nouvellePartie() {
   rafraichir();
 }
 
+// Arrêt demandé au serveur : la partie s'arrête dès que l'agent en cours a fini (quelques secondes au plus)
+async function quitterPartie() {
+  $("quitter").disabled = true;
+  $("quitter").textContent = "Arrêt en cours…";
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  await fetch("/api/arreter", { method: "POST" });
+  rafraichir();
+}
+
 $("nouvelle").addEventListener("click", nouvellePartie);
+$("quitter").addEventListener("click", quitterPartie);
 $("annonce-bouton").addEventListener("click", nouvellePartie);
 $("bouton-journal").addEventListener("click", () => ouvrirJournal(!$("tiroir-journal").classList.contains("ouvert")));
 $("fermer-journal").addEventListener("click", () => ouvrirJournal(false));
