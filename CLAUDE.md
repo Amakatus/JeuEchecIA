@@ -9,7 +9,8 @@ Projet du cours d'IA avancée : une partie d'échecs **IA contre IA** jouée par
 - Notation /20 : application 4, architecture multiagent 5 (avec **diagramme**), **outils et actions visibles des agents 6**, démo + soutenance 5.
 - Les outils doivent agir sur l'application réelle (ici le plateau python-chess) : des actions « entièrement simulées » ne comptent pas. Le mode `mock` sert au développement, **la démo se fait avec de vrais LLM**.
 - Soutenance en binôme, 5 à 10 min : diagramme d'architecture, démo de bout en bout fiable, une limite + une piste d'amélioration.
-- Bonus facultatifs : serveur ou client **MCP**, **RAG** (base documentaire pour les agents).
+- Bonus facultatifs : serveur ou client **MCP**, **RAG** (base documentaire pour les agents). **Décision de l'utilisateur : pas de bonus.**
+- Préparation de l'oral : `docs/soutenance.md` (36 questions probables, réponses, code à montrer). À mettre à jour si le code change (noms de fichiers, outils, chiffres).
 
 ## Règle n°1 : c'est un projet MULTI-AGENT
 
@@ -57,13 +58,20 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 - **Mode `mock` par défaut** (sans clé) : `FauxLLM`, un modèle LangChain maison qui suit le scénario de chaque agent en appelant vraiment ses outils (plan tout fait, coup légal au hasard, commentaire tout fait). Sert à développer et tester sans quota.
 - Économiser les requêtes : chaque appel d'outil = une requête de plus. Les outils `jouer_coup`, `afficher` et `parler` sont en `return_direct=True` : l'agent s'arrête dès qu'il les appelle, sans requête finale.
 - Les clés vont dans `backend/.env`, jamais dans le code, jamais commitées (`.gitignore`), jamais affichées. Claude ne lit pas `.env`.
+- Chaque requête a un délai max de 60 s et 2 nouvelles tentatives (`creer_modele`) ; `resume_erreur()` extrait le vrai message du fournisseur pour le journal.
+
+### Quotas et durée d'une partie
+
+- Coût mesuré : ~4,5 à 5,5 requêtes par demi-coup (Stratège 2, Joueur 2, Commentateur ~0,35 en moyenne). Une partie complète (100 coups par camp) = 800 à 1 100 requêtes et 30 à 60 min : elle vide au moins un quota gratuit.
+- Pour la démo (5 à 10 min) : `MAX_COUPS=10` à `15`. Commentateur plutôt sur Groq ou Gemini : OpenRouter gratuit est souvent limité à ~50 requêtes par jour.
+- Remise à zéro des quotas (à vérifier, ça change) : par minute au bout d'une minute ; par jour vers 9 h (Gemini, minuit heure de Californie), en continu sur 24 h (Groq), vers 1 h (OpenRouter, minuit UTC). Ne pas faire de longue partie dans les 24 h avant la soutenance.
 
 ## Stack
 
 - **Agents** : **LangChain** (obligatoire, demandé par le prof). Chaque agent = `create_agent(modèle, tools=[...], system_prompt=...)`, chaque outil = une fonction décorée `@tool`. LangChain gère la boucle LLM ↔ outils (LangGraph en dessous).
 - **Modèles** : `langchain-openai` (`ChatOpenAI` avec l'adresse du fournisseur choisi), `langchain-google-genai` pour Gemini, ou `FauxLLM` en mode mock.
 - **Backend** : Python 3.10+, FastAPI + uvicorn, `chess` (python-chess : toutes les règles, coups légaux, échec, mat, roque…). Stockfish optionnel pour `analyser_position()`.
-- **Front-end** : une page HTML + JS + CSS servie par FastAPI, sans librairie. Style « arcade pixel » original (polices Pixelify Sans et VT323, blocs crème aux contours noirs à coins coupés, ombres dures, animations en `steps()`), demandé par l'utilisateur. Ne pas recopier l'interface d'un jeu existant : rester sur un style original. Disposition : camps à gauche (LLM de chaque rôle, pièces prises, plan du Stratège), échiquier au centre, Commentateur (portrait SVG animé, bulle avec texte qui glisse mot par mot) et coups à droite. Journal des agents dans un tiroir qu'on ouvre avec un bouton.
+- **Front-end** : une page HTML + JS + CSS servie par FastAPI, sans librairie. Style « arcade pixel » original (polices Pixelify Sans et VT323, blocs crème aux contours noirs à coins coupés, ombres dures ; textes animés en `steps()`, mais pièces qui glissent de façon fluide : l'utilisateur prenait le mouvement saccadé pour un bug), demandé par l'utilisateur. Ne pas recopier l'interface d'un jeu existant : rester sur un style original. Disposition : camps à gauche (LLM de chaque rôle, pièces prises, plan du Stratège), échiquier au centre, Commentateur (portrait SVG animé, bulle avec texte qui glisse mot par mot) et coups à droite. Journal des agents dans un tiroir qu'on ouvre avec un bouton. Bouton « Quitter la partie » pendant une partie (`POST /api/arreter` : arrêt dès que l'agent en cours a fini, vérifié entre deux agents dans `tour()`).
 - **L'échiquier a une taille FIXE** (`--case: 80px` en haut de `style.css`, 70 px sur petit écran) : demande forte de l'utilisateur, ne jamais le rendre extensible (les cases s'agrandissaient). Seule exception : les téléphones.
 - Pièces : images SVG « cburnett » dans `frontend/pieces/` (licence GPLv2+, attribution dans `pieces/LICENCE.md`), transformées en pixel art au chargement par `pixeliser()` dans `app.js` (dessin 32 × 32 sur un canvas, 2 couleurs, affiché avec `image-rendering: pixelated`). Si ça échoue, les SVG normaux restent affichés.
 - Mise à jour du front : il interroge `GET /api/etat` toutes les secondes (simple ; passer en WebSocket seulement si besoin).
@@ -74,6 +82,7 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 echecs-agents/
   Projet_multiagents_LangChain.md  # sujet officiel du prof + grille de notation (prioritaire)
   docs/architecture.html  # diagrammes pour la soutenance (vue d'ensemble + un tour de jeu), page autonome
+  docs/soutenance.md      # 36 questions probables à l'oral, avec réponses et code à montrer
   README.md            # documentation pour l'équipe : stack, installation, lancement, dépannage
   backend/
     main.py            # FastAPI : POST /api/partie (nouvelle partie), POST /api/arreter (bouton « Quitter la partie »), GET /api/etat, sert le front
@@ -105,6 +114,8 @@ Un outil = une fonction Python décorée `@tool` dans le fichier de l'agent. Son
 - **`FauxLLM` suit un scénario par type d'agent** (`_repondre` dans `llm.py`), reconnu grâce aux noms des outils. Renommer ou ajouter un outil peut demander d'adapter le mock.
 - **Le front lit une photo de l'état** (`Partie.etat`, refaite par `publier()`), jamais le plateau en direct. Après toute modification de la partie, appeler `publier()` (déjà fait par `noter()`, `jouer()` et `commenter()`).
 - **Le journal d'un agent s'écrit quand l'agent a fini sa tâche** (relu dans ses messages LangChain), pas pendant.
+- **Lire la réponse d'un message avec `.text`, jamais `.content`** : Gemini renvoie une liste de blocs (texte + signature), qui s'affichait en `[object Object]`.
+- **Un test d'un modèle doit imiter un agent** (outil sans paramètre + 2ᵉ requête avec le résultat) : l'erreur `thought_signature` de Gemini n'apparaît qu'à la 2ᵉ requête.
 
 ## Commandes
 
@@ -116,7 +127,7 @@ pip install -r requirements.txt
 cp .env.example .env          # puis remplir les clés (facultatif : mock par défaut)
 python test_partie.py         # vérifications rapides, sans clé
 python liste_modeles.py       # modèles disponibles avec vos clés (OpenRouter : seulement les « :free »)
-python liste_modeles.py --tester  # + vérifie que le modèle choisi sait appeler un outil (1 requête par fournisseur)
+python liste_modeles.py --tester  # + teste le modèle choisi comme un agent : outil sans paramètre puis lecture du résultat (2 requêtes par fournisseur)
 uvicorn main:app --reload     # puis ouvrir http://localhost:8000
 ```
 
@@ -142,5 +153,8 @@ Après une modification de `.env`, relancer `uvicorn`.
 - [x] Partie courte (`MAX_COUPS`) et fournisseurs de secours (`FOURNISSEURS_SECOURS`)
 - [x] Tester avec les vraies clés (gemini, groq, openrouter) : les 3 marchent (modèles vérifiés avec `liste_modeles.py`)
 - [x] Diagramme d'architecture pour la soutenance : `docs/architecture.html` (ouvrir dans le navigateur), à mettre à jour si les agents ou leurs outils changent
-- [ ] Scénario de démo fiable
+- [x] Gemini corrigé (librairie de Google, signatures de pensée) ; 3 fournisseurs qui marchent en partie réelle
+- [x] Front-end refait : style arcade pixel, échiquier de taille fixe, bouton « Quitter la partie »
+- [x] Questions probables de la soutenance : `docs/soutenance.md`
+- [ ] Scénario de démo fiable (`.env` de démo, déroulé minuté, qui dit quoi)
 - [ ] Stockfish pour `analyser_position()` (optionnel)

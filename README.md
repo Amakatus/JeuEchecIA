@@ -72,6 +72,10 @@ L'**orchestrateur** (une boucle Python) donne la parole aux agents à tour de r�
 ```
 echecs-agents/
 ├── README.md              ← ce fichier
+├── Projet_multiagents_LangChain.md ← sujet du prof et grille de notation
+├── docs/
+│   ├── architecture.html  ← diagrammes pour la soutenance (ouvrir dans le navigateur)
+│   └── soutenance.md      ← 36 questions probables à l'oral, avec réponses et code à montrer
 ├── backend/
 │   ├── main.py            ← serveur web (FastAPI)
 │   ├── orchestrateur.py   ← la boucle de jeu : passe la parole et les messages entre agents
@@ -81,6 +85,7 @@ echecs-agents/
 │   │   ├── stratege.py    ← consigne + outils du Stratège
 │   │   ├── joueur.py      ← consigne + outils du Joueur
 │   │   └── commentateur.py← consigne + outils du Commentateur
+│   ├── liste_modeles.py   ← modèles disponibles avec vos clés (--tester : vérifie qu'ils marchent)
 │   ├── test_partie.py     ← vérifications automatiques (sans clé)
 │   ├── requirements.txt   ← dépendances Python
 │   └── .env.example       ← modèle de configuration
