@@ -30,7 +30,9 @@ class Agent:
         # recursion_limit : ~5 allers-retours LLM ↔ outil maximum, sinon erreur (rattrapée par l'orchestrateur)
         resultat = self.agent.invoke({"messages": [HumanMessage(message)]}, {"recursion_limit": 12})
         self.journaliser(resultat["messages"])
-        return resultat["messages"][-1].content
+        # .text et pas .content : certains fournisseurs (Gemini) renvoient une liste de blocs
+        # (texte + signature de pensée) au lieu d'un simple texte ; .text n'en garde que le texte.
+        return resultat["messages"][-1].text.strip()
 
     def journaliser(self, messages):
         """Recopie dans le journal chaque outil appelé par l'agent, avec ses arguments et son résultat."""
@@ -59,7 +61,7 @@ class Secours(AgentMiddleware):
         except Exception as e:
             erreur, fournisseur = e, self.principal
         for nom, modele in self.secours:
-            self.agent.noter(self.agent.nom, f"✗ {fournisseur} en panne ({str(erreur)[:100]}) → secours : {nom}")
+            self.agent.noter(self.agent.nom, f"✗ {fournisseur} en panne ({llm.resume_erreur(erreur, 160)}) → secours : {nom}")
             try:
                 return handler(request.override(model=modele))
             except GraphBubbleUp:

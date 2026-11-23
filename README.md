@@ -59,10 +59,10 @@ L'**orchestrateur** (une boucle Python) donne la parole aux agents à tour de r�
 |---|---|---|
 | **Agents** | [LangChain](https://docs.langchain.com/) (`langchain`) | Chaque agent est créé avec `create_agent(modèle, tools, system_prompt)`. LangChain gère la boucle « le LLM réfléchit → appelle un outil → lit le résultat → … ». |
 | **Outils des agents** | LangChain `@tool` | Une fonction Python décorée `@tool` devient un outil : son nom, sa docstring et ses paramètres sont envoyés au LLM. |
-| **Modèles d'IA** | `langchain-openai` (`ChatOpenAI`) | Un seul type de modèle pour tous les fournisseurs gratuits (Gemini, Groq, Mistral, OpenRouter, Cerebras, Ollama), car ils ont tous une API compatible OpenAI. |
+| **Modèles d'IA** | `langchain-openai` (`ChatOpenAI`), `langchain-google-genai` | Un seul type de modèle (`ChatOpenAI`) pour les fournisseurs gratuits compatibles OpenAI (Groq, Mistral, OpenRouter, Cerebras, Ollama). Gemini passe par la librairie officielle de Google, qui gère les « signatures de pensée » exigées par ses modèles récents pour utiliser des outils. |
 | **Mode sans clé** | `FauxLLM` (modèle LangChain maison) | Faux LLM qui joue le rôle de chaque agent en appelant vraiment ses outils. Pour développer et tester sans clé ni quota. |
 | **Règles des échecs** | `chess` (python-chess) | Coups légaux, échec, mat, pat, roque, promotion, nulles… Aucune règle codée à la main. |
-| **Serveur web** | FastAPI + uvicorn | Deux routes : `POST /api/partie` (nouvelle partie) et `GET /api/etat` (état de la partie). Sert aussi le front. |
+| **Serveur web** | FastAPI + uvicorn | Trois routes : `POST /api/partie` (nouvelle partie), `POST /api/arreter` (bouton « Quitter la partie » : arrêt dès que l'agent en cours a fini) et `GET /api/etat` (état de la partie). Sert aussi le front. |
 | **Configuration** | `python-dotenv` | Lit les clés et le choix des fournisseurs dans `backend/.env`. |
 | **Front-end** | HTML + CSS + JavaScript, sans framework | Style arcade pixel. Échiquier de taille fixe (cases de 80 px, réglables avec `--case` dans `style.css`), pièces SVG transformées en pixel art dans le navigateur, rafraîchi chaque seconde. Journal des agents dans un tiroir (bouton en haut). |
 | **Voix** | Web Speech API du navigateur (`speechSynthesis`) | Lit à voix haute les commentaires de `parler()`. Gratuit, sans clé. |
@@ -255,5 +255,7 @@ Règle à respecter (c'est le critère du projet) : **chaque agent garde un seul
 | « erreur : fournisseur inconnu » | Faute de frappe dans `FOURNISSEUR=` : valeurs possibles `mock`, `gemini`, `groq`, `mistral`, `openrouter`, `cerebras`, `ollama`. |
 | Le journal montre `erreur : … 429 …` et des « coups de secours » | Quota gratuit atteint. Attendre, augmenter `PAUSE_SECONDES`, répartir les agents sur plusieurs fournisseurs, ou ajouter `FOURNISSEURS_SECOURS`. |
 | Le journal montre `erreur : … 404 …` ou « model not found » | Le modèle par défaut n'existe plus : mettre un modèle actuel avec `MODELE_<FOURNISSEUR>=` dans `.env`. |
+| `ModuleNotFoundError: langchain_google_genai` au lancement | Une librairie a été ajoutée : relancer `pip install -r requirements.txt` (environnement activé). |
+| Le journal montre `400 : … thought_signature …` pour Gemini | Code trop ancien : mettre le projet à jour (Gemini passe maintenant par `langchain-google-genai`) et relancer `pip install -r requirements.txt`. |
 | `erreur : Connection error` avec Ollama | Ollama n'est pas lancé : démarrer l'application Ollama (ou `ollama serve`). |
 | Pas de voix | Cocher « Voix du commentateur » et cliquer sur la page au moins une fois (les navigateurs bloquent le son sans clic). Seuls les commentaires marqués 🔊 sont lus. Sous Linux, Firefox a besoin de `speech-dispatcher`. |

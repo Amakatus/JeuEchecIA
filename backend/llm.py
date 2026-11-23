@@ -2,6 +2,10 @@
 
 Tous les fournisseurs ci-dessous ont une API compatible OpenAI : un seul modèle LangChain (`ChatOpenAI`)
 suffit pour tous, seuls l'adresse, la clé et le nom du modèle changent. Ajouter un fournisseur = une ligne.
+
+Exception : Gemini passe par la librairie officielle de Google (`ChatGoogleGenerativeAI`). Ses modèles récents
+exigent une « signature de pensée » à chaque appel d'outil, que ChatOpenAI perd en route (erreur 400
+« missing a thought_signature »). La librairie de Google la conserve et la renvoie.
 """
 import os
 import random
@@ -11,6 +15,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.utils.function_calling import convert_to_openai_tool
+from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 
 # nom : (adresse de l'API, variable de la clé dans .env, modèle par défaut)
@@ -58,6 +63,32 @@ def secours(agent):
     return modeles
 
 
+def resume_erreur(erreur, longueur=220):
+    """Message d'erreur court et lisible : le texte du fournisseur s'il y en a un (ex. « Function call is missing… »)."""
+    messages = []
+
+    def chercher(x):  # la réponse JSON du fournisseur contient un champ "message", plus ou moins profond
+        if isinstance(x, dict):
+            if isinstance(x.get("message"), str):
+                messages.append(x["message"])
+            for valeur in x.values():
+                chercher(valeur)
+        elif isinstance(x, list):
+            for valeur in x:
+                chercher(valeur)
+
+    # Réponse du fournisseur : « body » pour ChatOpenAI, « details » pour la librairie de Google.
+    # LangChain emballe parfois l'erreur d'origine : on regarde aussi sa cause (__cause__).
+    for source in (erreur, erreur.__cause__):
+        chercher(getattr(source, "body", None))
+        chercher(getattr(source, "details", None))
+    code = getattr(erreur, "status_code", None) or getattr(erreur, "code", None)
+    if not isinstance(code, int):
+        code = None
+    texte = messages[0] if messages else str(erreur)
+    return ((f"{code} : " if code else "") + " ".join(texte.split()))[:longueur]
+
+
 def creer_modele(fournisseur, delai=60, essais=2):
     """Crée le modèle LangChain d'un fournisseur (mock, gemini, groq…).
 
@@ -70,8 +101,16 @@ def creer_modele(fournisseur, delai=60, essais=2):
     url, variable, modele_defaut = FOURNISSEURS[fournisseur]
     if variable and not os.getenv(variable):
         raise ValueError(f"clé manquante : {variable} dans backend/.env")
+    nom_modele = os.getenv(f"MODELE_{fournisseur.upper()}") or modele_defaut
+    if fournisseur == "gemini":  # librairie officielle de Google : garde les signatures de pensée (voir en haut)
+        return ChatGoogleGenerativeAI(
+            model=nom_modele,
+            google_api_key=os.getenv(variable),
+            timeout=delai,
+            max_retries=essais,
+        )
     return ChatOpenAI(
-        model=os.getenv(f"MODELE_{fournisseur.upper()}") or modele_defaut,
+        model=nom_modele,
         base_url=url,
         api_key=os.getenv(variable) if variable else "ollama",
         timeout=delai,

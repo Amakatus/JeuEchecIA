@@ -3,4 +3,5 @@ uvicorn
 chess
 langchain
 langchain-openai
+langchain-google-genai
 python-dotenv

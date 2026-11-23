@@ -52,7 +52,7 @@ Limite de sécurité : partie arrêtée après 100 coups par camp (nulle), régl
 
 Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants, ne pas les utiliser).
 
-- **Un seul fichier parle au fournisseur : `backend/llm.py`.** Tous les fournisseurs gratuits prévus (gemini, groq, mistral, openrouter, cerebras, ollama) ont une API compatible OpenAI : un seul modèle LangChain `ChatOpenAI` pour tous, seuls l'adresse, la clé et le modèle changent. Ajouter un fournisseur = une ligne dans `FOURNISSEURS`.
+- **Un seul fichier parle au fournisseur : `backend/llm.py`.** Tous les fournisseurs gratuits prévus (gemini, groq, mistral, openrouter, cerebras, ollama) ont une API compatible OpenAI : un seul modèle LangChain `ChatOpenAI` pour tous, seuls l'adresse, la clé et le modèle changent. Ajouter un fournisseur = une ligne dans `FOURNISSEURS`. **Exception : Gemini** passe par `ChatGoogleGenerativeAI` (`langchain-google-genai`) : ses modèles récents exigent une `thought_signature` à chaque appel d'outil, que `ChatOpenAI` perd (erreur 400). L'adresse OpenAI de Gemini ne sert plus qu'à lister ses modèles (`liste_modeles.py`).
 - **Choix du fournisseur dans `backend/.env`** : `FOURNISSEUR=` pour tous les agents, `FOURNISSEUR_<AGENT>=` (ex. `FOURNISSEUR_JOUEUR_NOIR=groq`) pour un agent précis. Ça répartit les quotas gratuits sur plusieurs clés, et on peut faire jouer un LLM contre un autre. `MODELE_<FOURNISSEUR>=` change de modèle sans toucher au code. `FOURNISSEURS_SECOURS=groq,mistral,…` : si le LLM d'un agent plante (quota…), le middleware `Secours` (`agents/agent.py`) refait la requête avec le suivant (sans clé = sauté) et le note dans le journal. Modèle de config : `backend/.env.example`.
 - **Mode `mock` par défaut** (sans clé) : `FauxLLM`, un modèle LangChain maison qui suit le scénario de chaque agent en appelant vraiment ses outils (plan tout fait, coup légal au hasard, commentaire tout fait). Sert à développer et tester sans quota.
 - Économiser les requêtes : chaque appel d'outil = une requête de plus. Les outils `jouer_coup`, `afficher` et `parler` sont en `return_direct=True` : l'agent s'arrête dès qu'il les appelle, sans requête finale.
@@ -61,7 +61,7 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 ## Stack
 
 - **Agents** : **LangChain** (obligatoire, demandé par le prof). Chaque agent = `create_agent(modèle, tools=[...], system_prompt=...)`, chaque outil = une fonction décorée `@tool`. LangChain gère la boucle LLM ↔ outils (LangGraph en dessous).
-- **Modèles** : `langchain-openai` (`ChatOpenAI` avec l'adresse du fournisseur choisi), ou `FauxLLM` en mode mock.
+- **Modèles** : `langchain-openai` (`ChatOpenAI` avec l'adresse du fournisseur choisi), `langchain-google-genai` pour Gemini, ou `FauxLLM` en mode mock.
 - **Backend** : Python 3.10+, FastAPI + uvicorn, `chess` (python-chess : toutes les règles, coups légaux, échec, mat, roque…). Stockfish optionnel pour `analyser_position()`.
 - **Front-end** : une page HTML + JS + CSS servie par FastAPI, sans librairie. Style « arcade pixel » original (polices Pixelify Sans et VT323, blocs crème aux contours noirs à coins coupés, ombres dures, animations en `steps()`), demandé par l'utilisateur. Ne pas recopier l'interface d'un jeu existant : rester sur un style original. Disposition : camps à gauche (LLM de chaque rôle, pièces prises, plan du Stratège), échiquier au centre, Commentateur (portrait SVG animé, bulle avec texte qui glisse mot par mot) et coups à droite. Journal des agents dans un tiroir qu'on ouvre avec un bouton.
 - **L'échiquier a une taille FIXE** (`--case: 80px` en haut de `style.css`, 70 px sur petit écran) : demande forte de l'utilisateur, ne jamais le rendre extensible (les cases s'agrandissaient). Seule exception : les téléphones.
@@ -76,7 +76,7 @@ echecs-agents/
   docs/architecture.html  # diagrammes pour la soutenance (vue d'ensemble + un tour de jeu), page autonome
   README.md            # documentation pour l'équipe : stack, installation, lancement, dépannage
   backend/
-    main.py            # FastAPI : POST /api/partie (nouvelle partie), GET /api/etat, sert le front
+    main.py            # FastAPI : POST /api/partie (nouvelle partie), POST /api/arreter (bouton « Quitter la partie »), GET /api/etat, sert le front
     orchestrateur.py   # la boucle de jeu (classe Partie), passe les messages entre agents, tient le plateau
     llm.py             # seul point de contact avec les fournisseurs (+ mode mock)
     agents/

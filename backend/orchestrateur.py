@@ -67,7 +67,8 @@ class Partie:
             while not (self.arreter or self.plateau.is_game_over(claim_draw=True)
                        or len(self.plateau.move_stack) >= 2 * max_coups()):
                 self.tour()
-                time.sleep(float(os.getenv("PAUSE_SECONDES", "1")))
+                if not self.arreter:
+                    time.sleep(float(os.getenv("PAUSE_SECONDES", "1")))
             self.terminer()
         except Exception as e:
             self.statut = f"erreur : {e}"
@@ -81,15 +82,21 @@ class Partie:
         plan = self.demander(stratege, f"C'est au tour des {camp}s. Quel est ton plan ?") or "(pas de plan)"
         self.plans[camp] = plan
         self.noter(stratege.nom, f"→ {joueur.nom} : {plan}")
+        if self.arreter:  # bouton « Quitter la partie » : on s'arrête dès que l'agent en cours a fini
+            return
 
         # 2. Le Joueur reçoit le plan (message entre agents) et joue un coup ; 3 essais si son coup est refusé
         demi_coups = len(self.plateau.move_stack)
         message = f"Plan de ton stratège : {plan}\nJoue un coup qui suit ce plan."
         for _ in range(3):
+            if self.arreter:
+                return
             reponse = self.demander(joueur, message)
             if len(self.plateau.move_stack) > demi_coups or reponse is None:  # coup joué, ou LLM en panne
                 break
             message = f"Plan de ton stratège : {plan}\nTon coup a été refusé ({reponse}). Joue un autre coup de la liste."
+        if self.arreter:
+            return
         if len(self.plateau.move_stack) == demi_coups:  # le Joueur n'a pas réussi : coup de secours
             coup = random.choice(self.coups_legaux())
             self.jouer(coup, camp)
@@ -120,7 +127,7 @@ class Partie:
         try:
             return agent.executer(message)
         except Exception as e:
-            self.noter(agent.nom, f"erreur : {str(e)[:200]}")
+            self.noter(agent.nom, f"erreur : {llm.resume_erreur(e)}")
             return None
 
     # ── Ce que les outils des agents utilisent ────────────────────────────────

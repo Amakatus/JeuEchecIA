@@ -28,6 +28,15 @@ def nouvelle_partie():
     return {"ok": True}
 
 
+@app.post("/api/arreter")
+def arreter_partie():
+    """Bouton « Quitter la partie » : la partie s'arrête dès que l'agent en cours a fini sa tâche."""
+    if partie.statut == "en cours" and not partie.arreter:
+        partie.arreter = True
+        partie.noter("orchestrateur", "arrêt demandé : la partie s'arrête après l'agent en cours")
+    return {"ok": True}
+
+
 @app.get("/api/etat")
 def etat():
     return partie.etat
