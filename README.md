@@ -197,8 +197,11 @@ Le journal affiche alors `✗ gemini en panne (…) → secours : groq`. Le four
 **Changer de modèle.** Les noms de modèles gratuits changent souvent. Pour voir ceux disponibles avec vos clés (le modèle utilisé est marqué `→`, et chez OpenRouter seuls les modèles gratuits `:free` qui savent utiliser des outils sont listés) :
 
 ```bash
-python liste_modeles.py
+python liste_modeles.py            # gratuit : liste seulement
+python liste_modeles.py --tester   # + 1 vraie requête par fournisseur : le modèle choisi sait-il utiliser les outils ?
 ```
+
+Nos agents ont besoin d'un modèle qui sait **utiliser des outils** (tool calling). Beaucoup de modèles de la liste ne le savent pas (images, voix, embeddings, petits modèles) : vérifier avec `--tester`.
 
 Si un modèle n'existe plus :
 

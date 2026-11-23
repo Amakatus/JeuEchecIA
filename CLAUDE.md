@@ -113,6 +113,7 @@ pip install -r requirements.txt
 cp .env.example .env          # puis remplir les clés (facultatif : mock par défaut)
 python test_partie.py         # vérifications rapides, sans clé
 python liste_modeles.py       # modèles disponibles avec vos clés (OpenRouter : seulement les « :free »)
+python liste_modeles.py --tester  # + vérifie que le modèle choisi sait appeler un outil (1 requête par fournisseur)
 uvicorn main:app --reload     # puis ouvrir http://localhost:8000
 ```
 

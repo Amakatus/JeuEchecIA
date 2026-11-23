@@ -18,8 +18,8 @@ from langchain_openai import ChatOpenAI
 # et changer sans toucher au code avec MODELE_<FOURNISSEUR> dans .env (ex. MODELE_GEMINI=...).
 # Pour voir les modèles disponibles avec vos clés : python liste_modeles.py
 FOURNISSEURS = {
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY", "gemini-2.5-flash"),
-    "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY", "llama-3.3-70b-versatile"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY", "gemini-flash-latest"),
+    "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY", "openai/gpt-oss-120b"),
     "mistral": ("https://api.mistral.ai/v1", "MISTRAL_API_KEY", "mistral-small-latest"),
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "google/gemma-4-31b-it:free"),
     "cerebras": ("https://api.cerebras.ai/v1", "CEREBRAS_API_KEY", "gpt-oss-120b"),
@@ -58,8 +58,11 @@ def secours(agent):
     return modeles
 
 
-def creer_modele(fournisseur):
-    """Crée le modèle LangChain d'un fournisseur (mock, gemini, groq…)."""
+def creer_modele(fournisseur, delai=60, essais=2):
+    """Crée le modèle LangChain d'un fournisseur (mock, gemini, groq…).
+
+    delai : secondes max par requête (sinon erreur, et le secours prend le relais) ; essais : nouvelles tentatives.
+    """
     if fournisseur == "mock":
         return FauxLLM()
     if fournisseur not in FOURNISSEURS:
@@ -71,6 +74,8 @@ def creer_modele(fournisseur):
         model=os.getenv(f"MODELE_{fournisseur.upper()}") or modele_defaut,
         base_url=url,
         api_key=os.getenv(variable) if variable else "ollama",
+        timeout=delai,
+        max_retries=essais,
     )
 
 
