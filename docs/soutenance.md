@@ -267,3 +267,125 @@ donner au Stratège un outil `analyser_position()` qui interroge le moteur Stock
 Par exemple un **Arbitre** qui vérifie que le Joueur suit bien le plan de son Stratège (et le signale sinon),
 ou un **Analyste** qui écrit un résumé de la partie à la fin. Dans les deux cas : un seul rôle, ses
 propres outils, et des messages passés par l'orchestrateur.
+
+---
+
+## 6. Comprendre l'agentique et valider la stack
+
+Le prof veut vérifier que vous **comprenez ce qu'est un agent** et que votre stack est **vraiment
+agentique** (et pas une suite de prompts). Questions plus « de fond », à préparer à deux.
+
+**L'essentiel en 30 secondes** (à savoir par cœur) :
+> Un agent, c'est un LLM dans une **boucle** : il lit une tâche, **décide lui-même** quel outil appeler,
+> lit le résultat, et recommence jusqu'à avoir fini. Chez nous, chaque agent est un `create_agent`
+> LangChain avec ses propres outils. Les agents ne se parlent pas directement : l'**orchestrateur**
+> (une boucle Python) leur passe les messages dans un ordre fixe. Leurs outils agissent sur le **vrai
+> plateau** python-chess et sur la page. Tout est visible dans le journal des agents.
+
+### 37. ⭐ Quelle différence entre un agent et un simple appel à un LLM ?
+Un appel à un LLM : on envoie un texte, on reçoit un texte, fin. Un **agent** a en plus :
+- des **outils** qu'il peut appeler (lire le plateau, jouer un coup…) ;
+- une **boucle** : il appelle un outil, lit le résultat, décide de la suite, autant de fois que nécessaire ;
+- de l'**autonomie** : c'est lui qui choisit quel outil appeler, avec quels arguments, et quand s'arrêter.
+
+Exemple chez nous : on ne dit pas au Joueur « appelle `coups_legaux()` puis joue `Nf3` ». On lui donne le
+plan, et c'est lui qui consulte les coups légaux et choisit le coup.
+
+### 38. ⭐ Montrez concrètement ce qui se passe dans la boucle d'un agent.
+Pour le Stratège, la liste des messages LangChain ressemble à ça :
+1. `SystemMessage` : sa consigne (« Tu es le stratège des blancs… ») ;
+2. `HumanMessage` : « C'est au tour des blancs. Quel est ton plan ? » (envoyé par l'orchestrateur) ;
+3. `AIMessage` avec un **`tool_call`** : le LLM demande `voir_plateau()` ;
+4. `ToolMessage` : LangChain exécute la fonction Python et renvoie le plateau en texte ;
+5. `AIMessage` final : le plan en français. Pas d'appel d'outil, donc la boucle s'arrête.
+
+C'est exactement cette liste que `Agent.journaliser` (`agents/agent.py`) relit pour écrire le journal :
+chaque `ToolMessage` donne une ligne `voir_plateau() ✓`.
+
+### 39. ⭐ Qu'est-ce qui est décidé par un LLM, et qu'est-ce qui est codé en dur ?
+| Décidé par un LLM (agent) | Codé en dur (Python) |
+|---|---|
+| le plan (Stratège) | l'ordre des tours : Stratège → Joueur → Commentateur |
+| quels outils consulter (ex. `historique()` ou pas) | les règles des échecs (python-chess) |
+| le coup joué (Joueur) | les 3 essais et le coup de secours |
+| commenter avec `parler` ou `afficher`, et le texte | quand prévenir le Commentateur (moments forts) |
+
+Règle : **tout ce qui demande du jugement est fait par un agent, tout ce qui doit être fiable est codé**.
+Le code encadre les agents, il ne décide jamais à leur place (le coup de secours est un filet de
+sécurité, marqué dans le journal).
+
+### 40. ⭐ Quel modèle d'orchestration multi-agent utilisez-vous ? Pourquoi celui-là ?
+Un **orchestrateur central déterministe** (modèle « chef d'orchestre » ou « hub ») : tous les messages
+passent par lui, les agents ne se parlent jamais directement. Les autres modèles possibles :
+- **superviseur LLM** : un agent qui choisit quel agent appeler (ex. LangGraph *supervisor*) ;
+- **passage de relais** (*handoff*) : un agent passe lui-même la main à un autre ;
+- **réseau / essaim** (*swarm*) : chaque agent peut parler à tous les autres.
+
+Pour les échecs, l'ordre est fixé par les règles (tour par tour) : un superviseur LLM ne ferait que
+deviner cet ordre, avec des requêtes en plus et un risque d'erreur. L'orchestration est **explicite**,
+comme le demande le sujet, et visible dans `tour()` (`orchestrateur.py`). Les agents gardent
+l'autonomie sur le contenu (plan, coup, commentaire), pas sur l'ordre.
+
+### 41. « Une simple succession de prompts ne suffit pas » : en quoi votre projet est-il plus que ça ?
+- Les agents **agissent** avec des outils sur un état réel (le plateau change), ils ne font pas que
+  produire du texte.
+- Ils **décident** de leurs appels d'outils : le prompt ne dit pas quel coup jouer.
+- Ils **réagissent** au résultat de leurs actions : un coup refusé revient au Joueur avec le message
+  d'erreur, et il doit en choisir un autre.
+- Chaque agent a un **rôle et des droits différents** (outils séparés) : ce n'est pas le même LLM avec
+  trois prompts.
+
+### 42. Quel est le « contrat » entre le Stratège et le Joueur ? Pourquoi du texte libre ?
+Le contrat, c'est le **plan en français** : le Stratège le produit, l'orchestrateur le met dans le message
+du Joueur. Du texte libre, parce que c'est une **intention** (« attaquer à l'aile roi »), pas une donnée
+technique, et que le Joueur est lui-même un LLM qui comprend le langage. Limite : rien ne vérifie que le
+Joueur suit vraiment le plan. Amélioration : une **sortie structurée** (`response_format` avec un schéma
+Pydantic : objectif, pièces visées…) ou un agent Arbitre (question 36).
+
+### 43. Que se passe-t-il si le LLM appelle un outil qui n'existe pas, ou avec de mauvais arguments ?
+LangChain (le `ToolNode` de LangGraph, sous `create_agent`) vérifie l'appel avec le schéma de l'outil.
+Mauvais nom ou mauvais arguments : il **renvoie un message d'erreur au LLM** au lieu de planter, et le LLM
+peut se corriger au tour de boucle suivant. Un agent ne peut de toute façon appeler que les outils de sa
+liste : le Stratège qui tenterait `jouer_coup` recevrait une erreur.
+
+### 44. ⭐ Comment avez-vous validé que votre stack agentique fonctionne ?
+En quatre niveaux, du moins cher au plus réel :
+1. **`python test_partie.py`** (sans clé) : une partie complète avec `FauxLLM`, qui **appelle vraiment les
+   outils** à travers LangChain. Vérifie la liste exacte des outils de chaque agent, le refus des coups
+   illégaux et des coups joués hors tour, les secours et l'arrêt de partie.
+2. **`python liste_modeles.py --tester`** : teste chaque fournisseur **comme un agent** (un outil, puis une
+   2ᵉ requête avec son résultat). C'est comme ça qu'on a trouvé le bug Gemini, qui n'apparaissait qu'à la
+   2ᵉ requête (question 28).
+3. **Parties réelles** avec les 3 fournisseurs gratuits (Gemini, Groq, OpenRouter) : ça marche, et on a
+   mesuré le coût (question 31).
+4. **Le journal des agents** : chaque appel d'outil, ses arguments et son résultat (✓ / ✗) sont visibles,
+   ce qui permet de voir si un agent se comporte bien.
+
+### 45. Comment observez-vous et déboguez-vous un agent ?
+Avec le **journal des agents** dans la page : messages entre agents (→), outils appelés avec leurs
+arguments, succès ou échec, pannes de fournisseur et secours. On voit donc qui a fait quoi, dans quel
+ordre. Amélioration possible : **LangSmith**, l'outil de traçage de LangChain, qui montre chaque requête
+au LLM en détail (tokens, temps, contenu).
+
+### 46. Comment votre système résiste-t-il aux erreurs des agents ?
+Plusieurs couches, de la plus fine à la plus large :
+1. l'**outil** renvoie « Erreur : … » au lieu de planter (question 20) ;
+2. `recursion_limit=12` arrête un agent qui tourne en rond (question 25) ;
+3. chaque requête a un délai max de 60 s et 2 nouvelles tentatives (`creer_modele`, `llm.py`) ;
+4. le middleware **`Secours`** change de fournisseur si un LLM est en panne (question 26) ;
+5. l'**orchestrateur** redonne 3 essais au Joueur, puis joue un coup de secours (question 19).
+
+La partie ne s'arrête jamais à cause d'un agent, et chaque incident est visible dans le journal.
+
+### 47. Pourquoi `create_agent` et pas LangGraph directement, CrewAI ou AutoGen ?
+LangChain était demandé par le sujet. `create_agent` est la façon actuelle de faire un agent en
+LangChain : il construit un **graphe LangGraph** (nœud « LLM » ↔ nœud « outils ») sans qu'on ait à
+l'écrire. CrewAI ou AutoGen apportent leur propre orchestration, qu'on n'aurait pas contrôlée aussi
+finement. Amélioration : écrire l'orchestrateur lui-même en **LangGraph** (`StateGraph`, un nœud par
+agent), pour avoir la même boucle avec un graphe visible et sauvegardable.
+
+### 48. Un agent pourrait-il faire quelque chose de dangereux ou de non prévu ?
+Non, grâce au **principe du moindre privilège** : chaque agent n'a que les outils de son rôle, et chaque
+outil fait une seule chose limitée. Le Commentateur ne peut que lire le dernier coup et afficher du texte ;
+le Joueur ne peut jouer que pour **son** camp (`jouer` refuse un coup hors tour) et seulement un coup
+légal. Le pire qu'un agent puisse faire : un mauvais coup, ou un commentaire raté.

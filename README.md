@@ -75,7 +75,8 @@ echecs-agents/
 ├── Projet_multiagents_LangChain.md ← sujet du prof et grille de notation
 ├── docs/
 │   ├── architecture.html  ← diagrammes pour la soutenance (ouvrir dans le navigateur)
-│   └── soutenance.md      ← 36 questions probables à l'oral, avec réponses et code à montrer
+│   ├── presentation.html  ← diapos de la soutenance (← → pour avancer, N = notes dans une fenêtre à part)
+│   └── soutenance.md      ← 48 questions probables à l'oral, avec réponses et code à montrer
 ├── backend/
 │   ├── main.py            ← serveur web (FastAPI)
 │   ├── orchestrateur.py   ← la boucle de jeu : passe la parole et les messages entre agents

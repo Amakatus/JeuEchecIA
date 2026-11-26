@@ -10,7 +10,7 @@ Projet du cours d'IA avancée : une partie d'échecs **IA contre IA** jouée par
 - Les outils doivent agir sur l'application réelle (ici le plateau python-chess) : des actions « entièrement simulées » ne comptent pas. Le mode `mock` sert au développement, **la démo se fait avec de vrais LLM**.
 - Soutenance en binôme, 5 à 10 min : diagramme d'architecture, démo de bout en bout fiable, une limite + une piste d'amélioration.
 - Bonus facultatifs : serveur ou client **MCP**, **RAG** (base documentaire pour les agents). **Décision de l'utilisateur : pas de bonus.**
-- Préparation de l'oral : `docs/soutenance.md` (36 questions probables, réponses, code à montrer). À mettre à jour si le code change (noms de fichiers, outils, chiffres).
+- Préparation de l'oral : `docs/soutenance.md` (48 questions probables, réponses, code à montrer). À mettre à jour si le code change (noms de fichiers, outils, chiffres).
 
 ## Règle n°1 : c'est un projet MULTI-AGENT
 
@@ -82,7 +82,7 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 echecs-agents/
   Projet_multiagents_LangChain.md  # sujet officiel du prof + grille de notation (prioritaire)
   docs/architecture.html  # diagrammes pour la soutenance (vue d'ensemble + un tour de jeu), page autonome
-  docs/soutenance.md      # 36 questions probables à l'oral, avec réponses et code à montrer
+  docs/soutenance.md      # 48 questions probables à l'oral, avec réponses et code à montrer
   docs/presentation.html  # diapos de la soutenance (5 min, style arcade pixel) : ← → pour avancer, N = notes, F = plein écran
   README.md            # documentation pour l'équipe : stack, installation, lancement, dépannage
   backend/
