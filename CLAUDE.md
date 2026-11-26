@@ -83,6 +83,7 @@ echecs-agents/
   Projet_multiagents_LangChain.md  # sujet officiel du prof + grille de notation (prioritaire)
   docs/architecture.html  # diagrammes pour la soutenance (vue d'ensemble + un tour de jeu), page autonome
   docs/soutenance.md      # 36 questions probables à l'oral, avec réponses et code à montrer
+  docs/presentation.html  # diapos de la soutenance (5 min, style arcade pixel) : ← → pour avancer, N = notes, F = plein écran
   README.md            # documentation pour l'équipe : stack, installation, lancement, dépannage
   backend/
     main.py            # FastAPI : POST /api/partie (nouvelle partie), POST /api/arreter (bouton « Quitter la partie »), GET /api/etat, sert le front

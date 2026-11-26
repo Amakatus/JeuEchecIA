@@ -245,13 +245,29 @@ function animerAvatar(duree) {
   animerAvatar.minuteur = setTimeout(() => avatar.classList.remove("parle"), duree);
 }
 
+// Voix du commentateur : française du Canada (fr-CA), sinon n'importe quelle voix française.
+// La liste des voix dépend du navigateur et du système.
+// Chrome charge la liste des voix en arrière-plan : on la demande dès le chargement de la page
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+
+function voixCanadienne() {
+  const voix = speechSynthesis.getVoices();
+  return (
+    voix.find((v) => v.lang.replace("_", "-").toLowerCase() === "fr-ca") ||
+    voix.find((v) => /canad|qu[ée]bec/i.test(v.name)) ||
+    null
+  );
+}
+
 function dire(texte) {
   if (!("speechSynthesis" in window) || !$("voix").checked) {
     animerAvatar(2500);
     return;
   }
   const phrase = new SpeechSynthesisUtterance(texte);
-  phrase.lang = "fr-FR";
+  const voix = voixCanadienne();
+  if (voix) phrase.voice = voix;
+  phrase.lang = voix ? voix.lang : "fr-FR";
   phrase.onstart = () => animerAvatar(60000);
   phrase.onend = phrase.onerror = () => animerAvatar(300);
   speechSynthesis.speak(phrase);

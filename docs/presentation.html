@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Échecs multi-agent : soutenance</title>
+<!-- Mêmes polices que l'application. Sans internet, la page marche avec les polices du système. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=VT323&display=swap">
+<style>
+/* Présentation de soutenance (5 min) dans le style « arcade pixel » du front-end (frontend/style.css).
+   Une diapo = une <section class="diapo">, en 1280 × 720, agrandie ou réduite pour remplir l'écran.
+   Clavier : → / espace = suivante, ← = précédente, N = notes dans une fenêtre à part, F = plein écran. */
+:root {
+  --fond: #10262c;
+  --fond-motif: #15323a;
+  --trait: #0b1418;
+  --ombre: rgba(0, 0, 0, .45);
+  --creme: #fff4dc;
+  --creme-fonce: #f1dfb6;
+  --encre: #22223b;
+  --encre-douce: #66637a;
+  --corail: #ff6b57;
+  --menthe: #4fd1a5;
+  --ciel: #3d8fe0;
+  --soleil: #ffc94a;
+  --ecran: #0f1c21;
+  --case-claire: #f6e7c1;
+  --case-sombre: #3f9c86;
+  --police: "Pixelify Sans", "Courier New", monospace;
+  --police-ecran: "VT323", "Courier New", monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  color: var(--creme);
+  background-color: var(--fond);
+  background-image:
+    linear-gradient(var(--fond-motif) 2px, transparent 2px),
+    linear-gradient(90deg, var(--fond-motif) 2px, transparent 2px);
+  background-size: 32px 32px;
+  font: 20px/1.4 var(--police);
+}
+
+/* La scène fait toujours 1280 × 720 ; le script l'agrandit (transform: scale) pour remplir la fenêtre */
+.scene {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 1280px; height: 720px;
+  transform: translate(-50%, -50%) scale(var(--echelle, 1));
+}
+
+.diapo {
+  position: absolute; inset: 0;
+  padding: 34px 56px 70px;
+  display: flex; flex-direction: column; gap: 22px;
+  visibility: hidden; opacity: 0;
+  transition: opacity .25s steps(4);
+}
+.diapo.active { visibility: visible; opacity: 1; }
+
+/* Bloc « pixel » : contour noir aux coins coupés + ombre dure, comme les panneaux de l'app */
+.bloc {
+  background: var(--creme); color: var(--encre);
+  box-shadow:
+    -4px 0 0 0 var(--trait), 4px 0 0 0 var(--trait), 0 -4px 0 0 var(--trait), 0 4px 0 0 var(--trait),
+    8px 8px 0 0 var(--ombre);
+}
+.ecran {
+  background: var(--ecran); color: var(--creme);
+  font-family: var(--police-ecran);
+  box-shadow:
+    -4px 0 0 0 var(--trait), 4px 0 0 0 var(--trait), 0 -4px 0 0 var(--trait), 0 4px 0 0 var(--trait),
+    inset 0 0 0 4px #173a43, 8px 8px 0 0 var(--ombre);
+}
+
+/* En-tête de chaque diapo : petit logo, numéro de partie, titre */
+.entete { display: flex; align-items: baseline; gap: 18px; }
+.etape-num {
+  font: 600 18px var(--police); color: var(--encre); background: var(--soleil);
+  padding: 2px 10px;
+  box-shadow: -3px 0 0 0 var(--trait), 3px 0 0 0 var(--trait), 0 -3px 0 0 var(--trait), 0 3px 0 0 var(--trait);
+}
+.entete h2 { font-size: 40px; font-weight: 700; text-shadow: 4px 4px 0 var(--trait); }
+.entete h2 em { font-style: normal; color: var(--soleil); }
+.sous { font: 26px/1.2 var(--police-ecran); color: var(--creme-fonce); }
+
+.mono { font-family: var(--police-ecran); }
+code, .outil {
+  font: 22px/1 var(--police-ecran);
+  background: var(--ecran); color: var(--menthe);
+  padding: 1px 7px;
+  box-shadow: 0 0 0 2px var(--trait);
+  white-space: nowrap;
+}
+.direct { color: var(--soleil); }   /* return_direct=True */
+
+/* Texte qui « s'écrit » en pas (comme les textes animés de l'app) */
+.diapo.active .ecrit { animation: ecrit 1s steps(28) both; overflow: hidden; white-space: nowrap; }
+@keyframes ecrit { from { max-width: 0; } to { max-width: 100%; } }
+
+/* Apparition une par une : style="--i:2" = 3ᵉ élément */
+.diapo .apparait { opacity: 0; }
+.diapo.active .apparait { animation: apparait .3s steps(3) forwards; animation-delay: calc(var(--i, 0) * .15s + .1s); }
+@keyframes apparait { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ── Pied de page : barre de progression ──────────────────────────────── */
+.pied {
+  position: absolute; left: 56px; right: 56px; bottom: 20px;
+  display: flex; align-items: center; gap: 18px;
+  font: 24px/1 var(--police-ecran); color: var(--creme-fonce);
+  z-index: 5;
+}
+.cases { display: flex; gap: 6px; }
+.cases i {
+  width: 22px; height: 14px; background: var(--fond-motif);
+  box-shadow: 0 0 0 2px var(--trait);
+}
+.cases i.vu { background: var(--case-sombre); }
+.cases i.ici { background: var(--soleil); }
+.pied .espace { flex: 1; }
+
+/* ── Diapo 1 : titre ──────────────────────────────────────────────────────── */
+.titre-page { justify-content: center; align-items: center; text-align: center; gap: 26px; }
+.titre-page .logo { font: 110px/1 "Noto Sans Symbols 2", "Segoe UI Symbol", serif; color: var(--soleil); text-shadow: 7px 7px 0 var(--trait); }
+.titre-page h1 { font-size: 86px; line-height: 1; font-weight: 700; text-shadow: 6px 6px 0 var(--trait); }
+.titre-page h1 span { color: var(--soleil); }
+.titre-page .accroche { font: 34px/1.2 var(--police-ecran); color: var(--creme-fonce); }
+.rangee { display: flex; gap: 14px; margin-top: 6px; }
+.rangee img { width: 60px; height: 60px; image-rendering: pixelated; }
+.equipe { padding: 10px 26px; font-size: 24px; font-weight: 600; }
+
+/* ── Diapo 2 : le besoin ──────────────────────────────────────────────────── */
+.phrase {
+  padding: 22px 30px; font-size: 34px; line-height: 1.25; font-weight: 600;
+}
+.phrase span { background: var(--soleil); padding: 0 6px; }
+.trois { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+.carte { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+.carte h3 { font-size: 26px; display: flex; align-items: center; gap: 10px; }
+.carte p { font-size: 20px; line-height: 1.35; color: var(--encre); }
+.carte .pictos { font-size: 34px; }
+.carte img { width: 42px; height: 42px; image-rendering: pixelated; }
+
+/* ── Diapo 3 : l'application (maquette réduite de l'interface) ────────────── */
+.appli { display: grid; grid-template-columns: 640px 1fr; gap: 40px; align-items: start; }
+.maquette { display: grid; grid-template-columns: 150px auto 170px; gap: 14px; padding: 18px; background: var(--fond); }
+.maquette .mini { padding: 10px; font-size: 14px; line-height: 1.25; }
+.mini h4 { margin: 0 0 6px; font: 700 12px var(--police); letter-spacing: .08em; text-transform: uppercase; color: var(--encre-douce); }
+.mini .plan-mini { background: var(--creme-fonce); padding: 6px; font-size: 13px; margin-bottom: 10px; }
+.mini .bulle-mini { background: #fff; padding: 6px; font-size: 13px; box-shadow: 0 0 0 2px var(--trait); margin-top: 8px; }
+.mini-plateau {
+  display: grid; grid-template-columns: repeat(8, 32px); grid-template-rows: repeat(8, 32px);
+  box-shadow: 0 0 0 4px var(--trait), 0 0 0 8px #173a43;
+  margin: 8px;
+}
+.mini-plateau div { display: grid; place-items: center; }
+.mini-plateau .c { background: var(--case-claire); }
+.mini-plateau .s { background: var(--case-sombre); }
+.mini-plateau .der { box-shadow: inset 0 0 0 3px var(--soleil); }
+.mini-plateau img { width: 28px; height: 28px; image-rendering: pixelated; }
+.tete-mini { display: flex; gap: 6px; align-items: center; font-weight: 700; margin-bottom: 6px; }
+.tete-mini img { width: 22px; height: 22px; }
+.legende-maquette { font: 22px var(--police-ecran); color: var(--creme-fonce); margin-top: 12px; }
+
+.pile { display: flex; flex-direction: column; gap: 16px; }
+.pile li { padding: 12px 18px; display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: baseline; }
+.pile b { font-size: 22px; }
+.pile span { font-size: 19px; color: var(--encre); }
+.pile li:nth-child(1) b { color: #2a6db0; }
+.pile li:nth-child(2) b { color: #b0442f; }
+.pile li:nth-child(3) b { color: #2b7f67; }
+.pile li:nth-child(4) b { color: #9a6b00; }
+
+/* ── Diagrammes SVG ───────────────────────────────────────────────────────── */
+.cadre-diag { padding: 16px; }
+svg.diag { display: block; width: 100%; height: auto; }
+/* Vue d'ensemble : moins haute, pour laisser la place à la légende au-dessus du pied de page */
+svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
+.diag text { font-family: var(--police-ecran); font-size: 21px; fill: var(--creme); }
+.diag .t-titre { font-family: var(--police); font-size: 19px; font-weight: 700; fill: var(--encre); letter-spacing: .04em; }
+.diag .t-encre { fill: var(--encre); }
+.diag .t-doux { fill: var(--encre-douce); }
+.diag .t-msg { fill: var(--soleil); }
+.diag .t-outil { fill: var(--menthe); }
+.diag .t-http { fill: var(--creme-fonce); }
+.diag .t-corail { fill: var(--corail); }
+.diag .boite { fill: var(--creme); stroke: var(--trait); stroke-width: 4; }
+.diag .ombre { fill: rgba(0, 0, 0, .45); }
+.diag .msg { stroke: var(--soleil); stroke-width: 4; fill: none; }
+.diag .outil { stroke: var(--menthe); stroke-width: 4; stroke-dasharray: 10 7; fill: none; }
+.diag .outil.fort { stroke-width: 6; }
+.diag .http { stroke: var(--creme-fonce); stroke-width: 3; fill: none; }
+.diag .vie { stroke: #2a4a52; stroke-width: 3; stroke-dasharray: 4 6; }
+
+.legende { display: flex; gap: 30px; justify-content: center; font: 24px var(--police-ecran); color: var(--creme-fonce); }
+.legende span { display: flex; align-items: center; gap: 10px; }
+.legende i { display: inline-block; width: 42px; height: 0; border-top: 4px solid; }
+.l-msg { border-color: var(--soleil) !important; }
+.l-outil { border-color: var(--menthe) !important; border-top-style: dashed !important; }
+.l-http { border-color: var(--creme-fonce) !important; }
+
+/* Étapes du diagramme de séquence : elles apparaissent l'une après l'autre */
+.diag .etape { opacity: 0; }
+.diapo.active .diag .etape { animation: apparait .25s steps(2) forwards; animation-delay: calc(var(--i) * .25s + .2s); }
+
+/* ── Diapo 5 : les agents ─────────────────────────────────────────────────── */
+.agents { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+.agent { padding: 0; display: flex; flex-direction: column; }
+.agent .bandeau { padding: 12px 18px; display: flex; align-items: center; gap: 12px; color: var(--encre); box-shadow: 0 4px 0 0 var(--trait); }
+.agent .bandeau img, .agent .bandeau svg { width: 52px; height: 52px; image-rendering: pixelated; }
+.agent .bandeau h3 { font-size: 28px; line-height: 1; }
+.agent .bandeau small { display: block; font: 21px var(--police-ecran); }
+.agent .corps { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.agent .role { font-size: 20px; line-height: 1.3; }
+.agent .outils { display: flex; flex-direction: column; gap: 9px; }
+.agent .outils li { font: 19px/1.25 var(--police); color: var(--encre-douce); }
+.agent .outils li code { margin-right: 6px; }
+.b-ciel { background: var(--ciel); }
+.b-corail { background: var(--corail); }
+.b-menthe { background: var(--menthe); }
+.regle { padding: 14px 22px; font-size: 22px; display: flex; gap: 14px; align-items: center; }
+.regle b { color: #b0442f; }
+.pastille { font: 20px var(--police-ecran); color: var(--soleil); }
+
+/* ── Diapo 7 : actions réelles ────────────────────────────────────────────── */
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
+.journal { padding: 18px 20px; font-size: 22px; line-height: 1.35; }
+.journal .tete { color: var(--creme-fonce); margin-bottom: 8px; font-size: 20px; letter-spacing: .05em; }
+.journal li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.journal .qui { color: var(--ciel); }
+.journal .qui.j { color: var(--corail); }
+.journal .qui.c { color: var(--menthe); }
+.journal .qui.o { color: var(--soleil); }
+.journal .ok { color: var(--menthe); }
+.journal .ko { color: var(--corail); }
+.preuves { display: flex; flex-direction: column; gap: 18px; }
+.preuves li { padding: 14px 18px; font-size: 20px; line-height: 1.35; }
+.preuves li b { display: block; font-size: 23px; margin-bottom: 4px; }
+
+/* ── Diapo 8 : démo ───────────────────────────────────────────────────────── */
+.demo { display: grid; grid-template-columns: 1fr 430px; gap: 40px; align-items: center; flex: 1; }
+.scenario { display: flex; flex-direction: column; gap: 14px; counter-reset: e; }
+.scenario li { padding: 12px 18px 12px 64px; position: relative; font-size: 21px; line-height: 1.3; }
+.scenario li::before {
+  counter-increment: e; content: counter(e);
+  position: absolute; left: 14px; top: 10px;
+  width: 34px; height: 34px; display: grid; place-items: center;
+  background: var(--corail); color: var(--encre); font-weight: 700;
+  box-shadow: 0 0 0 3px var(--trait);
+}
+.lancer { display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+.lancer .gros { font-size: 64px; font-weight: 700; line-height: 1; text-shadow: 6px 6px 0 var(--trait); color: var(--soleil); }
+.bouton {
+  display: inline-block; padding: 10px 22px;
+  background: var(--corail); color: var(--encre); text-decoration: none;
+  font: 600 24px var(--police);
+  box-shadow:
+    -3px 0 0 0 var(--trait), 3px 0 0 0 var(--trait), 0 -3px 0 0 var(--trait), 0 3px 0 0 var(--trait),
+    inset -3px -3px 0 0 rgba(0, 0, 0, .2), inset 3px 3px 0 0 rgba(255, 255, 255, .35),
+    5px 5px 0 0 var(--ombre);
+}
+.bouton:active { transform: translate(4px, 4px); }
+.bouton:focus-visible { outline: 3px dashed var(--soleil); outline-offset: 6px; }
+.config { padding: 12px 18px; font-size: 22px; line-height: 1.3; text-align: left; }
+
+/* ── Diapo 9 : merci ──────────────────────────────────────────────────────── */
+.fin { justify-content: center; align-items: center; text-align: center; gap: 30px; }
+.fin h2 { font-size: 92px; text-shadow: 7px 7px 0 var(--trait); }
+.fin p { font: 32px var(--police-ecran); color: var(--creme-fonce); }
+</style>
+</head>
+<body>
+<div class="scene" id="scene">
+
+  <!-- ══ 1. TITRE ══════════════════════════════════════════════════════════ -->
+  <section class="diapo titre-page" data-orateur="Sacha"
+           data-notes="Bonjour. Notre projet : une partie d'échecs IA contre IA, jouée par une équipe de 5 agents LangChain, et montrée en direct dans une application web.">
+    <div class="logo" aria-hidden="true">♞&#xFE0E;</div>
+    <h1>Échecs <span>multi-agent</span></h1>
+    <p class="accroche ecrit">Une partie IA contre IA, jouée par une équipe d'agents LangChain</p>
+    <div class="rangee" aria-hidden="true">
+      <img data-piece="K" alt="" style="--i:0"><img data-piece="Q" alt="" style="--i:1"><img data-piece="B" alt="" style="--i:2">
+      <img data-piece="N" alt="" style="--i:3"><img data-piece="n" alt="" style="--i:4"><img data-piece="b" alt="" style="--i:5">
+      <img data-piece="q" alt="" style="--i:6"><img data-piece="k" alt="" style="--i:7">
+    </div>
+    <p class="bloc equipe">Sacha &amp; Cyril</p>
+  </section>
+
+  <!-- ══ 2. LE BESOIN ══════════════════════════════════════════════════════ -->
+  <section class="diapo" data-orateur="Sacha"
+           data-notes="Le besoin : montrer une équipe d'IA qui agit, pas qui discute. Les échecs sont parfaits pour ça : chaque action est vérifiée par les règles, l'état change vraiment à chaque tour, et le public suit grâce au commentaire et à la voix.">
+    <div class="entete"><span class="etape-num">1 · Projet</span><h2>Le <em>besoin</em></h2></div>
+    <p class="bloc phrase apparait" style="--i:0">Montrer une équipe d'IA qui <span>agit</span> sur une vraie application, et pas seulement qui répond par du texte.</p>
+    <div class="trois">
+      <div class="bloc carte apparait" style="--i:1">
+        <h3><img data-piece="R" alt="">Des règles strictes</h3>
+        <p>Chaque coup est vérifié par <b>python-chess</b> : un coup illégal est refusé. Une action d'agent se juge sur le plateau, pas sur sa réponse.</p>
+      </div>
+      <div class="bloc carte apparait" style="--i:2">
+        <h3><img data-piece="N" alt="">Un état qui change</h3>
+        <p>À chaque tour, le plateau, les plans et la liste des coups changent. Les agents doivent <b>regarder</b> avant d'agir.</p>
+      </div>
+      <div class="bloc carte apparait" style="--i:3">
+        <h3><span class="pictos" aria-hidden="true">🎙&#xFE0E;</span>Un public qui suit</h3>
+        <p>Un commentateur IA raconte les moments forts, à l'écran et <b>à voix haute</b>, dans le navigateur.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 3. L'APPLICATION ══════════════════════════════════════════════════ -->
+  <section class="diapo" data-orateur="Sacha"
+           data-notes="L'application : un front web sans librairie et un backend FastAPI. Le front interroge l'état chaque seconde. Les agents sont faits avec LangChain, et chaque agent peut utiliser un LLM gratuit différent, choisi dans le fichier .env.">
+    <div class="entete"><span class="etape-num">1 · Projet</span><h2>L'<em>application</em></h2><p class="sous">front-end + back-end qui communiquent</p></div>
+    <div class="appli">
+      <div class="apparait" style="--i:0">
+        <!-- Maquette réduite de l'interface réelle : camps | échiquier | commentateur -->
+        <div class="maquette ecran" aria-label="Maquette de l'interface">
+          <div class="bloc mini">
+            <div class="tete-mini"><img data-piece="k" alt="">Noirs · groq</div>
+            <h4>Plan du Stratège</h4>
+            <p class="plan-mini">Défendre e5 et sortir les pièces vers le centre.</p>
+            <div class="tete-mini"><img data-piece="K" alt="">Blancs · gemini</div>
+            <h4>Plan du Stratège</h4>
+            <p class="plan-mini">Viser f7 avec le fou et préparer le roque.</p>
+          </div>
+          <div class="mini-plateau" id="mini-plateau" aria-hidden="true"></div>
+          <div class="bloc mini">
+            <h4>Commentateur</h4>
+            <p class="bulle-mini">Le fou blanc vise déjà f7 : ça chauffe !</p>
+            <h4 style="margin-top:12px">Coups</h4>
+            <p class="mono" style="font-size:18px">1. e4 e5<br>2. Nf3 Nc6<br>3. Bc4 …</p>
+          </div>
+        </div>
+        <p class="legende-maquette">Camps et plans · échiquier en direct · commentaire + voix · journal des agents</p>
+      </div>
+      <ul class="pile">
+        <li class="bloc apparait" style="--i:1"><b>Front-end</b><span>HTML + JS + CSS, sans librairie. Lit <code>GET /api/etat</code> chaque seconde.</span></li>
+        <li class="bloc apparait" style="--i:2"><b>Back-end</b><span>FastAPI + <b>python-chess</b> (toutes les règles). La partie tourne dans un thread.</span></li>
+        <li class="bloc apparait" style="--i:3"><b>Agents</b><span><b>LangChain</b> : <code>create_agent</code> + outils <code>@tool</code>.</span></li>
+        <li class="bloc apparait" style="--i:4"><b>LLM</b><span>Gemini, Groq, OpenRouter (gratuits). Un LLM par agent, choisi dans <code>.env</code>.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ══ 4. ARCHITECTURE : VUE D'ENSEMBLE ══════════════════════════════════ -->
+  <section class="diapo" data-orateur="Sacha"
+           data-notes="Vue d'ensemble. Le navigateur parle au backend FastAPI, qui lance l'orchestrateur. L'orchestrateur ne réfléchit pas : il donne la parole au bon agent et transmet les messages (en jaune). Les agents agissent sur la vraie partie avec leurs outils (en vert) : le plateau python-chess, ou la bulle et la voix du front. Chaque agent appelle son propre LLM.">
+    <div class="entete"><span class="etape-num">2 · Architecture</span><h2>Vue d'<em>ensemble</em></h2></div>
+    <div class="ecran cadre-diag">
+      <svg class="diag vue-ensemble" viewBox="0 0 1180 520" shape-rendering="crispEdges" role="img"
+           aria-label="Le navigateur parle au backend FastAPI, qui lance l'orchestrateur. L'orchestrateur envoie des messages aux trois types d'agents, qui agissent avec leurs outils sur le plateau python-chess et sur le front.">
+        <defs>
+          <marker id="f-msg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffc94a"/></marker>
+          <marker id="f-outil" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4fd1a5"/></marker>
+          <marker id="f-http" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f1dfb6"/></marker>
+        </defs>
+
+        <!-- Ligne 1 : navigateur, FastAPI, LLM -->
+        <rect class="ombre" x="28" y="28" width="320" height="92"/>
+        <rect class="boite" x="20" y="20" width="320" height="92"/>
+        <text class="t-titre" x="36" y="46">NAVIGATEUR</text>
+        <text class="t-doux" x="36" y="70">frontend/ · index.html, app.js</text>
+        <text class="t-encre" x="36" y="96">échiquier · plans · bulle · voix</text>
+
+        <rect class="ombre" x="448" y="28" width="300" height="92"/>
+        <rect class="boite" x="440" y="20" width="300" height="92"/>
+        <text class="t-titre" x="456" y="46">BACK-END FASTAPI</text>
+        <text class="t-doux" x="456" y="70">main.py</text>
+        <text class="t-encre" x="456" y="96">/api/partie · /api/etat</text>
+
+        <rect class="ombre" x="868" y="28" width="300" height="92"/>
+        <rect class="boite" x="860" y="20" width="300" height="92" style="fill:#ffd9d2"/>
+        <text class="t-titre" x="876" y="46">LLM GRATUITS</text>
+        <text class="t-doux" x="876" y="70">llm.py · un seul fichier</text>
+        <text class="t-encre" x="876" y="96">Gemini · Groq · OpenRouter</text>
+
+        <!-- HTTP navigateur ⇄ FastAPI -->
+        <line class="http" x1="340" y1="52" x2="434" y2="52" marker-end="url(#f-http)"/>
+        <text class="t-http" x="390" y="44" text-anchor="middle">POST</text>
+        <line class="http" x1="440" y1="88" x2="346" y2="88" marker-end="url(#f-http)"/>
+        <text class="t-http" x="390" y="110" text-anchor="middle">état / 1 s</text>
+
+        <!-- FastAPI → orchestrateur -->
+        <line class="http" x1="560" y1="112" x2="560" y2="164" marker-end="url(#f-http)"/>
+        <text class="t-http" x="572" y="146">lance (thread)</text>
+        <line class="http" x1="720" y1="170" x2="720" y2="118" marker-end="url(#f-http)"/>
+        <text class="t-http" x="732" y="146">photo de l'état</text>
+
+        <!-- Ligne 2 : orchestrateur -->
+        <rect class="ombre" x="28" y="178" width="1140" height="66"/>
+        <rect class="boite" x="20" y="170" width="1140" height="66" style="fill:#ffc94a"/>
+        <text class="t-titre" x="36" y="198">ORCHESTRATEUR · orchestrateur.py</text>
+        <text class="t-encre" x="36" y="224">donne la parole à tour de rôle · transmet les messages · tient le plateau · 3 essais puis coup de secours</text>
+
+        <!-- Messages orchestrateur ⇄ agents -->
+        <line class="msg" x1="150" y1="236" x2="150" y2="292" marker-end="url(#f-msg)"/>
+        <line class="msg" x1="250" y1="298" x2="250" y2="242" marker-end="url(#f-msg)"/>
+        <text class="t-msg" x="160" y="274">ton tour</text>
+        <text class="t-msg" x="260" y="274">plan</text>
+        <line class="msg" x1="530" y1="236" x2="530" y2="292" marker-end="url(#f-msg)"/>
+        <line class="msg" x1="650" y1="298" x2="650" y2="242" marker-end="url(#f-msg)"/>
+        <text class="t-msg" x="540" y="274">le plan</text>
+        <text class="t-msg" x="660" y="274">coup / refus</text>
+        <line class="msg" x1="930" y1="236" x2="930" y2="292" marker-end="url(#f-msg)"/>
+        <text class="t-msg" x="940" y="274">moment fort !</text>
+
+        <!-- Ligne 3 : les agents -->
+        <rect class="ombre" x="28" y="306" width="360" height="132"/>
+        <rect class="boite" x="20" y="298" width="360" height="132"/>
+        <rect x="22" y="300" width="356" height="34" fill="#3d8fe0"/>
+        <text class="t-titre" x="36" y="324">STRATÈGE ×2</text>
+        <text class="t-encre" x="250" y="324">blanc · noir</text>
+        <text class="t-outil" x="36" y="362" style="fill:#2b7f67">voir_plateau()</text>
+        <text class="t-outil" x="36" y="388" style="fill:#2b7f67">historique()</text>
+        <text class="t-doux" x="36" y="416">→ un plan, jamais un coup</text>
+
+        <rect class="ombre" x="418" y="306" width="360" height="132"/>
+        <rect class="boite" x="410" y="298" width="360" height="132"/>
+        <rect x="412" y="300" width="356" height="34" fill="#ff6b57"/>
+        <text class="t-titre" x="426" y="324">JOUEUR ×2</text>
+        <text class="t-encre" x="640" y="324">blanc · noir</text>
+        <text class="t-outil" x="426" y="362" style="fill:#2b7f67">coups_legaux()</text>
+        <text class="t-outil" x="426" y="388" style="fill:#2b7f67">jouer_coup(coup)</text>
+        <text class="t-doux" x="426" y="416">→ plan traduit en coup légal</text>
+
+        <rect class="ombre" x="808" y="306" width="360" height="132"/>
+        <rect class="boite" x="800" y="298" width="360" height="132"/>
+        <rect x="802" y="300" width="356" height="34" fill="#4fd1a5"/>
+        <text class="t-titre" x="816" y="324">COMMENTATEUR ×1</text>
+        <text class="t-outil" x="816" y="362" style="fill:#2b7f67">dernier_coup()</text>
+        <text class="t-outil" x="816" y="388" style="fill:#2b7f67">afficher(texte) · parler(texte)</text>
+        <text class="t-doux" x="816" y="416">→ raconte les moments forts</text>
+
+        <!-- Outils → application réelle -->
+        <line class="outil" x1="200" y1="430" x2="200" y2="466" marker-end="url(#f-outil)"/>
+        <text class="t-outil" x="212" y="456">lit</text>
+        <line class="outil fort" x1="590" y1="430" x2="590" y2="466" marker-end="url(#f-outil)"/>
+        <text class="t-outil" x="602" y="456">lit + JOUE le coup</text>
+        <line class="outil" x1="840" y1="430" x2="840" y2="466" marker-end="url(#f-outil)"/>
+        <text class="t-outil" x="852" y="456">lit</text>
+        <line class="outil" x1="1040" y1="430" x2="1040" y2="466" marker-end="url(#f-outil)"/>
+        <text class="t-outil" x="1052" y="456">écrit</text>
+
+        <!-- Ligne 4 : la partie réelle -->
+        <rect class="ombre" x="28" y="480" width="860" height="38"/>
+        <rect class="boite" x="20" y="472" width="860" height="40" style="fill:#3f9c86"/>
+        <text class="t-titre" x="36" y="499" style="fill:#fff4dc">PLATEAU RÉEL · python-chess (chess.Board)</text>
+        <rect class="ombre" x="918" y="480" width="250" height="38"/>
+        <rect class="boite" x="910" y="472" width="250" height="40" style="fill:#3f9c86"/>
+        <text class="t-titre" x="926" y="499" style="fill:#fff4dc">BULLE + VOIX (front)</text>
+      </svg>
+    </div>
+    <div class="legende">
+      <span><i class="l-msg"></i>message entre agents (via l'orchestrateur)</span>
+      <span><i class="l-outil"></i>outil qui agit sur l'application</span>
+      <span><i class="l-http"></i>HTTP / thread</span>
+    </div>
+  </section>
+
+  <!-- ══ 5. LES AGENTS ET LEURS OUTILS ═════════════════════════════════════ -->
+  <section class="diapo" data-orateur="Cyril"
+           data-notes="5 agents, 3 types. Chaque agent a un seul rôle et seulement ses outils : le Stratège ne peut pas jouer, il n'a pas l'outil. Il donne un plan en français, jamais un coup précis, sinon le Joueur ne servirait à rien. Les outils marqués en jaune arrêtent l'agent tout de suite : une requête de moins.">
+    <div class="entete"><span class="etape-num">2 · Architecture</span><h2>5 agents, <em>3 rôles</em></h2><p class="sous">un rôle = ses propres outils</p></div>
+    <div class="agents">
+      <article class="bloc agent apparait" style="--i:0">
+        <div class="bandeau b-ciel"><img data-piece="B" alt=""><div><h3>Stratège</h3><small>×2 · blanc et noir</small></div></div>
+        <div class="corps">
+          <p class="role">Analyse la position et décide d'un <b>plan en français</b>. Ne donne jamais de coup.</p>
+          <ul class="outils">
+            <li><code>voir_plateau()</code> plateau + trait</li>
+            <li><code>historique()</code> coups joués</li>
+          </ul>
+        </div>
+      </article>
+      <article class="bloc agent apparait" style="--i:1">
+        <div class="bandeau b-corail"><img data-piece="N" alt=""><div><h3>Joueur</h3><small>×2 · blanc et noir</small></div></div>
+        <div class="corps">
+          <p class="role">Reçoit le plan et le traduit en <b>un coup légal</b>, qu'il joue sur le plateau.</p>
+          <ul class="outils">
+            <li><code>coups_legaux()</code> liste des coups</li>
+            <li><code class="direct">jouer_coup(coup)</code> modifie le plateau</li>
+          </ul>
+        </div>
+      </article>
+      <article class="bloc agent apparait" style="--i:2">
+        <div class="bandeau b-menthe">
+          <!-- mini-portrait du commentateur (repris de l'interface) -->
+          <svg viewBox="0 0 120 120" shape-rendering="crispEdges" aria-hidden="true">
+            <rect width="120" height="120" fill="#5aa9ff"/>
+            <path d="M14 124 C16 94 38 84 60 84 C82 84 104 94 106 124 Z" fill="#2b3955"/>
+            <ellipse cx="60" cy="54" rx="22" ry="25" fill="#f0c29d"/>
+            <path d="M37 52 C34 30 50 23 62 24 C77 25 88 34 83 53 C80 43 71 37 60 38 C49 39 41 44 37 52 Z" fill="#3a2a20"/>
+            <circle cx="51" cy="55" r="3" fill="#1f1f22"/><circle cx="69" cy="55" r="3" fill="#1f1f22"/>
+            <path d="M52 66 Q60 72 68 66" stroke="#8a3b2e" stroke-width="3" fill="none"/>
+            <path d="M35 54 C35 21 85 21 85 54" stroke="#15171c" stroke-width="6" fill="none"/>
+            <rect x="30" y="47" width="10" height="17" fill="#15171c"/><rect x="80" y="47" width="10" height="17" fill="#15171c"/>
+            <circle cx="51.5" cy="72" r="4" fill="#ff6b57"/>
+          </svg>
+          <div><h3>Commentateur</h3><small>×1 · pour la partie</small></div>
+        </div>
+        <div class="corps">
+          <p class="role">Raconte la partie au public, <b>seulement sur les moments forts</b> (prise, échec, roque…).</p>
+          <ul class="outils">
+            <li><code>dernier_coup()</code> ce qui vient d'arriver</li>
+            <li><code class="direct">afficher(texte)</code> bulle à l'écran</li>
+            <li><code class="direct">parler(texte)</code> voix du navigateur</li>
+          </ul>
+        </div>
+      </article>
+    </div>
+    <p class="bloc regle apparait" style="--i:3">
+      <span>Chaque agent = <code>create_agent(LLM, tools=[…], system_prompt=…)</code>. <b>Aucun agent n'a les outils d'un autre.</b></span>
+      <span class="pastille">jaune = return_direct</span>
+    </p>
+  </section>
+
+  <!-- ══ 6. UN TOUR DE JEU (ORCHESTRATION) ═════════════════════════════════ -->
+  <section class="diapo" data-orateur="Cyril"
+           data-notes="Un tour de jeu. L'orchestrateur dit au Stratège que c'est son tour. Le Stratège regarde le plateau avec ses outils et renvoie un plan. L'orchestrateur passe ce plan au Joueur, qui regarde les coups légaux et joue. Si le coup est refusé, il a 3 essais, puis l'orchestrateur joue un coup de secours. Sur un moment fort, le Commentateur parle. Puis l'état est publié au front.">
+    <div class="entete"><span class="etape-num">2 · Architecture</span><h2>Un <em>tour de jeu</em></h2><p class="sous">l'orchestration, message par message</p></div>
+    <div class="ecran cadre-diag">
+      <svg class="diag" viewBox="0 0 1180 470" shape-rendering="crispEdges" role="img"
+           aria-label="Diagramme de séquence d'un tour : orchestrateur, Stratège, Joueur, Commentateur, plateau, front.">
+        <defs>
+          <marker id="s-msg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffc94a"/></marker>
+          <marker id="s-outil" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4fd1a5"/></marker>
+          <marker id="s-http" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f1dfb6"/></marker>
+        </defs>
+        <!-- lignes de vie -->
+        <line class="vie" x1="110" y1="54" x2="110" y2="465"/>
+        <line class="vie" x1="320" y1="54" x2="320" y2="465"/>
+        <line class="vie" x1="520" y1="54" x2="520" y2="465"/>
+        <line class="vie" x1="720" y1="54" x2="720" y2="465"/>
+        <line class="vie" x1="910" y1="54" x2="910" y2="465"/>
+        <line class="vie" x1="1085" y1="54" x2="1085" y2="465"/>
+        <!-- têtes -->
+        <rect class="boite" x="20" y="10" width="180" height="40" style="fill:#ffc94a"/><text class="t-titre" x="110" y="37" text-anchor="middle">ORCHESTRATEUR</text>
+        <rect class="boite" x="240" y="10" width="160" height="40" style="fill:#3d8fe0"/><text class="t-titre" x="320" y="37" text-anchor="middle">STRATÈGE</text>
+        <rect class="boite" x="440" y="10" width="160" height="40" style="fill:#ff6b57"/><text class="t-titre" x="520" y="37" text-anchor="middle">JOUEUR</text>
+        <rect class="boite" x="630" y="10" width="180" height="40" style="fill:#4fd1a5"/><text class="t-titre" x="720" y="37" text-anchor="middle">COMMENTATEUR</text>
+        <rect class="boite" x="835" y="10" width="150" height="40" style="fill:#3f9c86"/><text class="t-titre" x="910" y="37" text-anchor="middle" style="fill:#fff4dc">PLATEAU</text>
+        <rect class="boite" x="1015" y="10" width="140" height="40"/><text class="t-titre" x="1085" y="37" text-anchor="middle">FRONT</text>
+
+        <g class="etape" style="--i:0"><line class="msg" x1="110" y1="88" x2="314" y2="88" marker-end="url(#s-msg)"/><text class="t-msg" x="215" y="80" text-anchor="middle">« au tour des blancs »</text></g>
+        <g class="etape" style="--i:1"><line class="outil" x1="320" y1="120" x2="904" y2="120" marker-end="url(#s-outil)"/><text class="t-outil" x="420" y="112" text-anchor="middle">voir_plateau()</text></g>
+        <g class="etape" style="--i:2"><line class="outil" x1="320" y1="150" x2="904" y2="150" marker-end="url(#s-outil)"/><text class="t-outil" x="420" y="142" text-anchor="middle">historique()</text></g>
+        <g class="etape" style="--i:3"><line class="msg" x1="320" y1="182" x2="116" y2="182" marker-end="url(#s-msg)"/><text class="t-msg" x="215" y="174" text-anchor="middle">plan en français</text></g>
+        <g class="etape" style="--i:4"><line class="msg" x1="110" y1="214" x2="514" y2="214" marker-end="url(#s-msg)"/><text class="t-msg" x="315" y="206" text-anchor="middle">le plan + « joue un coup »</text></g>
+        <g class="etape" style="--i:5"><line class="outil" x1="520" y1="246" x2="904" y2="246" marker-end="url(#s-outil)"/><text class="t-outil" x="620" y="238" text-anchor="middle">coups_legaux()</text></g>
+        <g class="etape" style="--i:6"><line class="outil fort" x1="520" y1="278" x2="904" y2="278" marker-end="url(#s-outil)"/><text class="t-outil" x="712" y="270" text-anchor="middle">jouer_coup("Nf3") → ✓ joué</text></g>
+        <g class="etape" style="--i:7">
+          <rect x="20" y="294" width="480" height="34" fill="#ff6b57" stroke="#0b1418" stroke-width="3"/>
+          <text class="t-encre" x="34" y="318">✗ refusé ? 3 essais, puis coup de secours</text>
+        </g>
+        <g class="etape" style="--i:8"><line class="msg" x1="110" y1="356" x2="714" y2="356" marker-end="url(#s-msg)"/><text class="t-msg" x="415" y="348" text-anchor="middle">« moment fort ! » (prise, échec, roque…)</text></g>
+        <g class="etape" style="--i:9"><line class="outil" x1="720" y1="386" x2="904" y2="386" marker-end="url(#s-outil)"/><text class="t-outil" x="812" y="378" text-anchor="middle">dernier_coup()</text></g>
+        <g class="etape" style="--i:10"><line class="outil" x1="720" y1="416" x2="1079" y2="416" marker-end="url(#s-outil)"/><text class="t-outil" x="985" y="408" text-anchor="middle">parler("…")</text></g>
+        <g class="etape" style="--i:11"><line class="http" x1="110" y1="450" x2="1079" y2="450" marker-end="url(#s-http)"/><text class="t-http" x="600" y="442" text-anchor="middle">publier() : nouvel état lu par GET /api/etat → au tour des noirs</text></g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ══ 7. DES ACTIONS RÉELLES ET VISIBLES ════════════════════════════════ -->
+  <section class="diapo" data-orateur="Cyril"
+           data-notes="Les outils ne sont pas simulés : jouer_coup modifie le vrai plateau python-chess, qui refuse un coup illégal. Afficher et parler changent la page. Et chaque appel d'outil est écrit dans le journal des agents, qu'on ouvre dans l'interface : on voit qui a fait quoi, réussi ou raté.">
+    <div class="entete"><span class="etape-num">2 · Architecture</span><h2>Des actions <em>réelles</em> et <em>visibles</em></h2></div>
+    <div class="deux">
+      <ol class="ecran journal apparait" style="--i:0" aria-label="Extrait du journal des agents">
+        <li class="tete">JOURNAL DES AGENTS (extrait)</li>
+        <li><span class="qui">stratege_blanc</span> voir_plateau() <span class="ok">✓</span></li>
+        <li><span class="qui">stratege_blanc</span> historique() <span class="ok">✓</span></li>
+        <li><span class="qui">stratege_blanc</span> → joueur_blanc : Tenir le centre et développer le cavalier.</li>
+        <li><span class="qui j">joueur_blanc</span> coups_legaux() <span class="ok">✓</span></li>
+        <li><span class="qui j">joueur_blanc</span> jouer_coup({"coup": "Nf6"}) <span class="ko">✗ Erreur : coup illégal ou mal écrit : Nf6</span></li>
+        <li><span class="qui j">joueur_blanc</span> jouer_coup({"coup": "Nf3"}) <span class="ok">✓</span></li>
+        <li><span class="qui c">commentateur</span> dernier_coup() <span class="ok">✓</span></li>
+        <li><span class="qui c">commentateur</span> parler({"texte": "Le cavalier…"}) <span class="ok">✓</span></li>
+        <li><span class="qui o">orchestrateur</span> fin de partie : …</li>
+      </ol>
+      <ul class="preuves">
+        <li class="bloc apparait" style="--i:1"><b>Le plateau est le vrai</b><code>jouer_coup</code> appelle python-chess : le coup est vérifié puis joué. Un coup illégal est refusé, l'agent doit réessayer.</li>
+        <li class="bloc apparait" style="--i:2"><b>La page change</b><code>afficher</code> et <code>parler</code> mettent le texte dans la bulle et le font lire à voix haute.</li>
+        <li class="bloc apparait" style="--i:3"><b>Tout est tracé</b>Chaque appel d'outil (arguments, ✓ / ✗) et chaque message entre agents est dans le journal de l'interface.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ══ 8. DÉMO ═══════════════════════════════════════════════════════════ -->
+  <section class="diapo" data-orateur="Sacha + Cyril"
+           data-notes="<b>Sacha :</b> lance la partie, montre l&#39;échiquier et les plans du Stratège. <b>Cyril :</b> ouvre le journal des agents et commente les appels d&#39;outils (✓ / ✗) et le Commentateur. Partie courte (MAX_COUPS) pour tenir le temps.">
+    <div class="entete"><span class="etape-num">3 · Démo</span><h2>Démo <em>en direct</em></h2><p class="sous">avec de vrais LLM</p></div>
+    <div class="demo">
+      <ol class="scenario">
+        <li class="bloc apparait" style="--i:0"><b>Nouvelle partie</b> : chaque camp a son LLM (ex. Gemini contre Groq).</li>
+        <li class="bloc apparait" style="--i:1">À gauche, le <b>plan du Stratège</b> apparaît, puis le Joueur joue le coup.</li>
+        <li class="bloc apparait" style="--i:2">On ouvre le <b>journal des agents</b> : outils appelés, ✓ / ✗, messages.</li>
+        <li class="bloc apparait" style="--i:3">Sur une prise ou un échec, le <b>Commentateur</b> parle.</li>
+      </ol>
+      <div class="lancer">
+        <p class="gros">▶ À VOUS</p>
+        <a class="bouton" href="http://localhost:8000" target="_blank" rel="noopener">Ouvrir l'application</a>
+        <p class="ecran config">MAX_COUPS=10 · partie courte<br>FOURNISSEURS_SECOURS si un quota tombe</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ 9. MERCI ══════════════════════════════════════════════════════════ -->
+  <section class="diapo fin" data-orateur="Sacha + Cyril"
+           data-notes="Questions, à deux (chacun répond sur ses diapos) : avoir ouverts joueur.py, agent.py, orchestrateur.py (méthode tour) et le journal des agents. Voir docs/soutenance.md.">
+    <div class="rangee" aria-hidden="true">
+      <img data-piece="K" alt="" style="--i:0"><img data-piece="N" alt="" style="--i:1"><img data-piece="n" alt="" style="--i:2"><img data-piece="k" alt="" style="--i:3">
+    </div>
+    <h2>Merci !</h2>
+    <p>Des questions ?</p>
+  </section>
+
+  <!-- Pied de page -->
+  <div class="pied">
+    <div class="cases" id="cases"></div>
+    <span id="numero"></span>
+    <span class="espace"></span>
+  </div>
+</div>
+
+<script>
+// ── Pièces : mêmes SVG que l'application, transformées en pixel art comme dans app.js ──
+const TAILLE_PIXEL = 32;
+const COULEURS = { blanc: [[34, 34, 59], [255, 250, 238]], noir: [[34, 34, 59], [214, 207, 238]] };
+
+function cheminPiece(lettre) {
+  return `../frontend/pieces/${lettre === lettre.toUpperCase() ? "w" : "b"}${lettre.toUpperCase()}.svg`;
+}
+
+async function pixeliser(lettre) {
+  const svg = (await (await fetch(cheminPiece(lettre))).text()).replace("<svg ", '<svg width="45" height="45" ');
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = TAILLE_PIXEL;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, TAILLE_PIXEL, TAILLE_PIXEL);
+  URL.revokeObjectURL(url);
+  const image = ctx.getImageData(0, 0, TAILLE_PIXEL, TAILLE_PIXEL);
+  const [fonce, clair] = COULEURS[lettre === lettre.toUpperCase() ? "blanc" : "noir"];
+  for (let i = 0; i < image.data.length; i += 4) {
+    const couleur = image.data[i] > 140 ? clair : fonce;
+    image.data.set([...couleur, image.data[i + 3] > 110 ? 255 : 0], i);
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas.toDataURL();
+}
+
+// D'abord les SVG normaux ; puis la version pixel si possible (fetch ne marche pas en file:// sur certains navigateurs)
+function poserPieces(images) {
+  document.querySelectorAll("img[data-piece]").forEach((img) => {
+    img.src = (images && images[img.dataset.piece]) || cheminPiece(img.dataset.piece);
+  });
+}
+
+// Mini-échiquier de la diapo 3 : position après 1. e4 e5 2. Nf3 Nc6 3. Bc4
+function dessinerMiniPlateau() {
+  const fen = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R";
+  const plateau = document.getElementById("mini-plateau");
+  fen.split("/").forEach((rangee, r) => {
+    let c = 0;
+    for (const x of rangee) {
+      if (/\d/.test(x)) {
+        for (let k = 0; k < +x; k++) plateau.append(caseMini(r, c++, null));
+      } else {
+        plateau.append(caseMini(r, c++, x));
+      }
+    }
+  });
+}
+function caseMini(r, c, piece) {
+  const div = document.createElement("div");
+  div.className = (r + c) % 2 ? "s" : "c";
+  if ((r === 7 && c === 5) || (r === 4 && c === 2)) div.classList.add("der");   // dernier coup : Bf1-c4
+  if (piece) {
+    const img = document.createElement("img");
+    img.dataset.piece = piece;
+    img.alt = "";
+    div.append(img);
+  }
+  return div;
+}
+
+dessinerMiniPlateau();
+poserPieces(null);
+Promise.all([..."KQRBNPkqrbnp"].map(async (l) => [l, await pixeliser(l)]))
+  .then((liste) => poserPieces(Object.fromEntries(liste)))
+  .catch(() => {});   // pas grave : les SVG normaux restent
+
+// ── Navigation entre les diapos ──
+const diapos = [...document.querySelectorAll(".diapo")];
+const cases = document.getElementById("cases");
+diapos.forEach(() => cases.append(document.createElement("i")));
+let ici = Math.min(Math.max(parseInt(location.hash.slice(1)) - 1 || 0, 0), diapos.length - 1);
+
+function montrer(n) {
+  ici = Math.min(Math.max(n, 0), diapos.length - 1);
+  diapos.forEach((d, i) => d.classList.toggle("active", i === ici));
+  [...cases.children].forEach((c, i) => { c.className = i < ici ? "vu" : i === ici ? "ici" : ""; });
+  document.getElementById("numero").textContent = `${ici + 1} / ${diapos.length}`;
+  majNotes();
+  history.replaceState(null, "", `#${ici + 1}`);
+}
+
+// ── Notes de l'orateur : dans une fenêtre à part (touche N), jamais sur la présentation projetée ──
+// Mettre cette fenêtre sur l'écran de l'ordinateur, et la présentation sur le projecteur.
+let fenetreNotes = null;
+
+function titreDiapo(d) {
+  return d ? (d.querySelector("h2, h1")?.textContent || "").trim() : "(fin)";
+}
+
+function ouvrirNotes() {
+  if (fenetreNotes && !fenetreNotes.closed) { fenetreNotes.focus(); return; }
+  fenetreNotes = window.open("", "notes-orateur", "width=760,height=520");
+  if (!fenetreNotes) { alert("Le navigateur a bloqué la fenêtre des notes : autorisez les fenêtres pop-up pour cette page."); return; }
+  fenetreNotes.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Notes de l'orateur</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=VT323&display=swap">
+    <style>
+      body { margin: 0; padding: 24px 30px; background: #0f1c21; color: #fff4dc; font: 28px/1.3 "VT323", monospace; }
+      .haut { display: flex; justify-content: space-between; font: 700 20px "Pixelify Sans", monospace; color: #ffc94a; }
+      h1 { margin: 10px 0 18px; font: 700 30px "Pixelify Sans", monospace; }
+      #note { margin: 0; padding: 16px 20px; background: #15323a; box-shadow: 0 0 0 4px #0b1418; }
+      #note b { color: #ffc94a; font-weight: normal; }
+      .qui { margin: 12px 0 0; font: 700 26px "Pixelify Sans", monospace; color: #4fd1a5; }
+      .suite { margin-top: 22px; color: #f1dfb6; font-size: 24px; }
+      .aide { margin-top: 10px; color: #66637a; font-size: 20px; }
+    </style></head><body>
+    <div class="haut"><span>NOTES DE L'ORATEUR</span><span id="num"></span></div>
+    <p class="qui">À toi : <span id="orateur"></span></p>
+    <h1 id="titre"></h1>
+    <p id="note"></p>
+    <p class="suite">Diapo suivante : <span id="suite"></span></p>
+    <p class="aide">← → changent de diapo depuis cette fenêtre aussi · N ou fermer la fenêtre pour cacher les notes</p>
+    </body></html>`);
+  fenetreNotes.document.close();
+  fenetreNotes.document.addEventListener("keydown", (e) => touche(e, true));
+  majNotes();
+}
+
+function majNotes() {
+  if (!fenetreNotes || fenetreNotes.closed) return;
+  const doc = fenetreNotes.document;
+  doc.getElementById("num").textContent = `${ici + 1} / ${diapos.length}`;
+  doc.getElementById("titre").textContent = titreDiapo(diapos[ici]);
+  doc.getElementById("note").innerHTML = diapos[ici].dataset.notes || "(pas de note)";
+  doc.getElementById("orateur").textContent = diapos[ici].dataset.orateur || "";
+  const suivante = diapos[ici + 1];
+  doc.getElementById("suite").textContent = titreDiapo(suivante) + (suivante ? ` (${suivante.dataset.orateur})` : "");
+}
+
+// Clavier, depuis la présentation ou depuis la fenêtre des notes
+function touche(e, depuisNotes) {
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); montrer(ici + 1); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); montrer(ici - 1); }
+  else if (e.key === "Home") montrer(0);
+  else if (e.key === "End") montrer(diapos.length - 1);
+  else if (e.key.toLowerCase() === "n") {
+    if (depuisNotes) fenetreNotes.close(); else ouvrirNotes();
+  }
+  else if (e.key.toLowerCase() === "f" && !depuisNotes) {
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  }
+}
+document.addEventListener("keydown", (e) => touche(e, false));
+// Clic : moitié droite = suivante, moitié gauche = précédente (sauf sur un lien)
+document.addEventListener("click", (e) => {
+  if (e.target.closest("a")) return;
+  montrer(ici + (e.clientX > innerWidth / 2 ? 1 : -1));
+});
+
+// ── La scène 1280 × 720 remplit la fenêtre ──
+function ajuster() {
+  document.documentElement.style.setProperty("--echelle", Math.min(innerWidth / 1280, innerHeight / 720));
+}
+addEventListener("resize", ajuster);
+ajuster();
+montrer(ici);
+</script>
+</body>
+</html>
