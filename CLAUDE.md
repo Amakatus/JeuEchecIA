@@ -10,7 +10,7 @@ Projet du cours d'IA avancée : une partie d'échecs **IA contre IA** jouée par
 - Les outils doivent agir sur l'application réelle (ici le plateau python-chess) : des actions « entièrement simulées » ne comptent pas. Le mode `mock` sert au développement, **la démo se fait avec de vrais LLM**.
 - Soutenance en binôme, 5 à 10 min : diagramme d'architecture, démo de bout en bout fiable, une limite + une piste d'amélioration.
 - Bonus facultatifs : serveur ou client **MCP**, **RAG** (base documentaire pour les agents). **Décision de l'utilisateur : pas de bonus.**
-- Préparation de l'oral : `docs/soutenance.md` (48 questions probables, réponses, code à montrer). À mettre à jour si le code change (noms de fichiers, outils, chiffres).
+- Préparation de l'oral : `docs/soutenance.md` (50 questions probables, réponses, code à montrer). À mettre à jour si le code change (noms de fichiers, outils, chiffres).
 
 ## Règle n°1 : c'est un projet MULTI-AGENT
 
@@ -33,7 +33,8 @@ C'est le critère noté par le prof. Toute modification doit le respecter :
 
 - Le Stratège reçoit seulement « c'est ton tour » : il doit utiliser ses outils pour voir la position. `analyser_position()` n'est pas encore codé.
 - Les coups sont en notation algébrique anglaise (`Nf3`, `O-O`), et `jouer_coup` accepte aussi l'UCI (`g1f3`).
-- Un coup refusé par `jouer_coup` est renvoyé au Joueur par l'orchestrateur, qui lui redonne la main (3 essais). Ensuite, ou si son LLM plante (quota, réseau…), l'orchestrateur joue un coup légal au hasard (« coup de secours », visible dans le journal).
+- **Les consignes donnent un but, pas une recette** (pas d'étapes « 1. appelle tel outil ») : l'agent choisit lui-même ses outils et leur ordre. C'est ce qui le rend agentique, ne pas remettre d'étapes numérotées.
+- **Le Joueur se corrige lui-même** : un coup refusé par `jouer_coup` revient à son LLM dans sa propre boucle, qui rejoue. Le middleware `FinSiReussi` (`agents/agent.py`) termine l'agent dès qu'un coup est accepté. Filets de sécurité : `recursion_limit`, relance par l'orchestrateur s'il abandonne sans jouer (3 fois), puis coup légal au hasard (« coup de secours », visible dans le journal), aussi si son LLM plante.
 - Le Commentateur ne parle que sur les moments forts (prise, échec, roque, promotion, fin de partie) pour économiser le quota.
 - La voix est faite **dans le navigateur** (`speechSynthesis`, gratuit, sans clé) : `parler(texte)` envoie seulement le texte au front.
 
@@ -56,7 +57,7 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 - **Un seul fichier parle au fournisseur : `backend/llm.py`.** Tous les fournisseurs gratuits prévus (gemini, groq, mistral, openrouter, cerebras, ollama) ont une API compatible OpenAI : un seul modèle LangChain `ChatOpenAI` pour tous, seuls l'adresse, la clé et le modèle changent. Ajouter un fournisseur = une ligne dans `FOURNISSEURS`. **Exception : Gemini** passe par `ChatGoogleGenerativeAI` (`langchain-google-genai`) : ses modèles récents exigent une `thought_signature` à chaque appel d'outil, que `ChatOpenAI` perd (erreur 400). L'adresse OpenAI de Gemini ne sert plus qu'à lister ses modèles (`liste_modeles.py`).
 - **Choix du fournisseur dans `backend/.env`** : `FOURNISSEUR=` pour tous les agents, `FOURNISSEUR_<AGENT>=` (ex. `FOURNISSEUR_JOUEUR_NOIR=groq`) pour un agent précis. Ça répartit les quotas gratuits sur plusieurs clés, et on peut faire jouer un LLM contre un autre. `MODELE_<FOURNISSEUR>=` change de modèle sans toucher au code. `FOURNISSEURS_SECOURS=groq,mistral,…` : si le LLM d'un agent plante (quota…), le middleware `Secours` (`agents/agent.py`) refait la requête avec le suivant (sans clé = sauté) et le note dans le journal. Modèle de config : `backend/.env.example`.
 - **Mode `mock` par défaut** (sans clé) : `FauxLLM`, un modèle LangChain maison qui suit le scénario de chaque agent en appelant vraiment ses outils (plan tout fait, coup légal au hasard, commentaire tout fait). Sert à développer et tester sans quota.
-- Économiser les requêtes : chaque appel d'outil = une requête de plus. Les outils `jouer_coup`, `afficher` et `parler` sont en `return_direct=True` : l'agent s'arrête dès qu'il les appelle, sans requête finale.
+- Économiser les requêtes : chaque appel d'outil = une requête de plus. `afficher` et `parler` sont en `return_direct=True` : l'agent s'arrête dès qu'il les appelle, sans requête finale. `jouer_coup` passe par `FinSiReussi` à la place (arrêt seulement si le coup est accepté).
 - Les clés vont dans `backend/.env`, jamais dans le code, jamais commitées (`.gitignore`), jamais affichées. Claude ne lit pas `.env`.
 - Chaque requête a un délai max de 60 s et 2 nouvelles tentatives (`creer_modele`) ; `resume_erreur()` extrait le vrai message du fournisseur pour le journal.
 
@@ -82,7 +83,7 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 echecs-agents/
   Projet_multiagents_LangChain.md  # sujet officiel du prof + grille de notation (prioritaire)
   docs/architecture.html  # diagrammes pour la soutenance (vue d'ensemble + un tour de jeu), page autonome
-  docs/soutenance.md      # 48 questions probables à l'oral, avec réponses et code à montrer
+  docs/soutenance.md      # 50 questions probables à l'oral, avec réponses et code à montrer
   docs/presentation.html  # diapos de la soutenance (5 min, style arcade pixel) : ← → pour avancer, N = notes, F = plein écran
   README.md            # documentation pour l'équipe : stack, installation, lancement, dépannage
   backend/
@@ -110,7 +111,7 @@ Un outil = une fonction Python décorée `@tool` dans le fichier de l'agent. Son
 ## Pièges à connaître
 
 - **Un outil ne lève jamais d'exception pour une erreur « normale »** (coup illégal…). LangChain (`ToolNode`) ne rattrape que les arguments invalides et fait planter l'agent pour tout le reste. Renvoyer un texte `"Erreur : …"` (voir `jouer_coup`), que le journal marque ✗.
-- **`return_direct=True` arrête l'agent même quand l'outil renvoie une erreur.** C'est pour ça que les nouveaux essais du Joueur sont gérés par l'orchestrateur (`tour()`), pas par l'agent lui-même.
+- **`return_direct=True` arrête l'agent même quand l'outil renvoie une erreur.** Ne pas le mettre sur un outil qui peut échouer (`jouer_coup`) : utiliser `outils_finaux=[...]` d'`Agent` (middleware `FinSiReussi`), qui laisse l'agent se corriger.
 - **Un outil renvoie du texte (`str`)**, jamais une liste : LangChain la prendrait pour des blocs de contenu. Ex. `coups_legaux()` renvoie `"e4, Nf3, …"`.
 - **`FauxLLM` suit un scénario par type d'agent** (`_repondre` dans `llm.py`), reconnu grâce aux noms des outils. Renommer ou ajouter un outil peut demander d'adapter le mock.
 - **Le front lit une photo de l'état** (`Partie.etat`, refaite par `publier()`), jamais le plateau en direct. Après toute modification de la partie, appeler `publier()` (déjà fait par `noter()`, `jouer()` et `commenter()`).

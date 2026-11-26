@@ -101,7 +101,7 @@ code, .outil {
   box-shadow: 0 0 0 2px var(--trait);
   white-space: nowrap;
 }
-.direct { color: var(--soleil); }   /* return_direct=True */
+.direct { color: var(--soleil); }   /* outil final : termine la tâche de l'agent */
 
 /* Texte qui « s'écrit » en pas (comme les textes animés de l'app) */
 .diapo.active .ecrit { animation: ecrit 1s steps(28) both; overflow: hidden; white-space: nowrap; }
@@ -399,7 +399,7 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
         <rect class="ombre" x="28" y="178" width="1140" height="66"/>
         <rect class="boite" x="20" y="170" width="1140" height="66" style="fill:#ffc94a"/>
         <text class="t-titre" x="36" y="198">ORCHESTRATEUR · orchestrateur.py</text>
-        <text class="t-encre" x="36" y="224">donne la parole à tour de rôle · transmet les messages · tient le plateau · 3 essais puis coup de secours</text>
+        <text class="t-encre" x="36" y="224">donne la parole à tour de rôle · transmet les messages · tient le plateau · filet de sécurité : coup de secours</text>
 
         <!-- Messages orchestrateur ⇄ agents -->
         <line class="msg" x1="150" y1="236" x2="150" y2="292" marker-end="url(#f-msg)"/>
@@ -409,7 +409,7 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
         <line class="msg" x1="530" y1="236" x2="530" y2="292" marker-end="url(#f-msg)"/>
         <line class="msg" x1="650" y1="298" x2="650" y2="242" marker-end="url(#f-msg)"/>
         <text class="t-msg" x="540" y="274">le plan</text>
-        <text class="t-msg" x="660" y="274">coup / refus</text>
+        <text class="t-msg" x="660" y="274">coup joué</text>
         <line class="msg" x1="930" y1="236" x2="930" y2="292" marker-end="url(#f-msg)"/>
         <text class="t-msg" x="940" y="274">moment fort !</text>
 
@@ -430,7 +430,7 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
         <text class="t-encre" x="640" y="324">blanc · noir</text>
         <text class="t-outil" x="426" y="362" style="fill:#2b7f67">coups_legaux()</text>
         <text class="t-outil" x="426" y="388" style="fill:#2b7f67">jouer_coup(coup)</text>
-        <text class="t-doux" x="426" y="416">→ plan traduit en coup légal</text>
+        <text class="t-doux" x="426" y="416">→ joue, se corrige si refusé</text>
 
         <rect class="ombre" x="808" y="306" width="360" height="132"/>
         <rect class="boite" x="800" y="298" width="360" height="132"/>
@@ -468,7 +468,7 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
 
   <!-- ══ 5. LES AGENTS ET LEURS OUTILS ═════════════════════════════════════ -->
   <section class="diapo" data-orateur="Cyril"
-           data-notes="5 agents, 3 types. Chaque agent a un seul rôle et seulement ses outils : le Stratège ne peut pas jouer, il n'a pas l'outil. Il donne un plan en français, jamais un coup précis, sinon le Joueur ne servirait à rien. Les outils marqués en jaune arrêtent l'agent tout de suite : une requête de moins.">
+           data-notes="5 agents, 3 types. Leurs consignes donnent un but, pas une recette : c'est l'agent qui choisit ses outils et leur ordre. Chaque agent a un seul rôle et seulement ses outils : le Stratège ne peut pas jouer, il n'a pas l'outil. Il donne un plan en français, jamais un coup précis, sinon le Joueur ne servirait à rien. Les outils en jaune terminent la tâche de l'agent : une requête de moins. Pour jouer_coup, seulement si le coup est accepté (notre middleware FinSiReussi) : sinon le Joueur lit l'erreur et rejoue lui-même.">
     <div class="entete"><span class="etape-num">2 · Architecture</span><h2>5 agents, <em>3 rôles</em></h2><p class="sous">un rôle = ses propres outils</p></div>
     <div class="agents">
       <article class="bloc agent apparait" style="--i:0">
@@ -484,7 +484,7 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
       <article class="bloc agent apparait" style="--i:1">
         <div class="bandeau b-corail"><img data-piece="N" alt=""><div><h3>Joueur</h3><small>×2 · blanc et noir</small></div></div>
         <div class="corps">
-          <p class="role">Reçoit le plan et le traduit en <b>un coup légal</b>, qu'il joue sur le plateau.</p>
+          <p class="role">Traduit le plan en <b>un coup légal</b>. Coup refusé ? Il lit l'erreur et <b>se corrige seul</b>.</p>
           <ul class="outils">
             <li><code>coups_legaux()</code> liste des coups</li>
             <li><code class="direct">jouer_coup(coup)</code> modifie le plateau</li>
@@ -519,13 +519,13 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
     </div>
     <p class="bloc regle apparait" style="--i:3">
       <span>Chaque agent = <code>create_agent(LLM, tools=[…], system_prompt=…)</code>. <b>Aucun agent n'a les outils d'un autre.</b></span>
-      <span class="pastille">jaune = return_direct</span>
+      <span class="pastille">jaune = outil final</span>
     </p>
   </section>
 
   <!-- ══ 6. UN TOUR DE JEU (ORCHESTRATION) ═════════════════════════════════ -->
   <section class="diapo" data-orateur="Cyril"
-           data-notes="Un tour de jeu. L'orchestrateur dit au Stratège que c'est son tour. Le Stratège regarde le plateau avec ses outils et renvoie un plan. L'orchestrateur passe ce plan au Joueur, qui regarde les coups légaux et joue. Si le coup est refusé, il a 3 essais, puis l'orchestrateur joue un coup de secours. Sur un moment fort, le Commentateur parle. Puis l'état est publié au front.">
+           data-notes="Un tour de jeu. L'orchestrateur dit au Stratège que c'est son tour. Le Stratège regarde le plateau avec ses outils et renvoie un plan. L'orchestrateur passe ce plan au Joueur, qui regarde les coups légaux et joue. Ici son premier coup est refusé : il lit l'erreur et rejoue lui-même, sans l'orchestrateur. C'est ça, un agent : il réagit au résultat de ses actions. Le coup de secours de l'orchestrateur n'est qu'un filet de sécurité. Sur un moment fort, le Commentateur parle. Puis l'état est publié au front.">
     <div class="entete"><span class="etape-num">2 · Architecture</span><h2>Un <em>tour de jeu</em></h2><p class="sous">l'orchestration, message par message</p></div>
     <div class="ecran cadre-diag">
       <svg class="diag" viewBox="0 0 1180 470" shape-rendering="crispEdges" role="img"
@@ -556,10 +556,10 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
         <g class="etape" style="--i:3"><line class="msg" x1="320" y1="182" x2="116" y2="182" marker-end="url(#s-msg)"/><text class="t-msg" x="215" y="174" text-anchor="middle">plan en français</text></g>
         <g class="etape" style="--i:4"><line class="msg" x1="110" y1="214" x2="514" y2="214" marker-end="url(#s-msg)"/><text class="t-msg" x="315" y="206" text-anchor="middle">le plan + « joue un coup »</text></g>
         <g class="etape" style="--i:5"><line class="outil" x1="520" y1="246" x2="904" y2="246" marker-end="url(#s-outil)"/><text class="t-outil" x="620" y="238" text-anchor="middle">coups_legaux()</text></g>
-        <g class="etape" style="--i:6"><line class="outil fort" x1="520" y1="278" x2="904" y2="278" marker-end="url(#s-outil)"/><text class="t-outil" x="712" y="270" text-anchor="middle">jouer_coup("Nf3") → ✓ joué</text></g>
+        <g class="etape" style="--i:6"><line class="outil" x1="520" y1="272" x2="904" y2="272" marker-end="url(#s-outil)"/><text class="t-corail" x="712" y="264" text-anchor="middle">jouer_coup("Ke2") → ✗ refusé</text></g>
         <g class="etape" style="--i:7">
-          <rect x="20" y="294" width="480" height="34" fill="#ff6b57" stroke="#0b1418" stroke-width="3"/>
-          <text class="t-encre" x="34" y="318">✗ refusé ? 3 essais, puis coup de secours</text>
+          <text class="t-corail" x="508" y="300" text-anchor="end">↺ lit l'erreur, se corrige seul</text>
+          <line class="outil fort" x1="520" y1="318" x2="904" y2="318" marker-end="url(#s-outil)"/><text class="t-outil" x="712" y="310" text-anchor="middle">jouer_coup("Nf3") → ✓ joué</text>
         </g>
         <g class="etape" style="--i:8"><line class="msg" x1="110" y1="356" x2="714" y2="356" marker-end="url(#s-msg)"/><text class="t-msg" x="415" y="348" text-anchor="middle">« moment fort ! » (prise, échec, roque…)</text></g>
         <g class="etape" style="--i:9"><line class="outil" x1="720" y1="386" x2="904" y2="386" marker-end="url(#s-outil)"/><text class="t-outil" x="812" y="378" text-anchor="middle">dernier_coup()</text></g>
@@ -587,7 +587,7 @@ svg.diag.vue-ensemble { height: 430px; width: auto; margin: 0 auto; }
         <li><span class="qui o">orchestrateur</span> fin de partie : …</li>
       </ol>
       <ul class="preuves">
-        <li class="bloc apparait" style="--i:1"><b>Le plateau est le vrai</b><code>jouer_coup</code> appelle python-chess : le coup est vérifié puis joué. Un coup illégal est refusé, l'agent doit réessayer.</li>
+        <li class="bloc apparait" style="--i:1"><b>Le plateau est le vrai</b><code>jouer_coup</code> appelle python-chess : le coup est vérifié puis joué. Un coup illégal est refusé : le Joueur lit l'erreur et rejoue lui-même.</li>
         <li class="bloc apparait" style="--i:2"><b>La page change</b><code>afficher</code> et <code>parler</code> mettent le texte dans la bulle et le font lire à voix haute.</li>
         <li class="bloc apparait" style="--i:3"><b>Tout est tracé</b>Chaque appel d'outil (arguments, ✓ / ✗) et chaque message entre agents est dans le journal de l'interface.</li>
       </ul>

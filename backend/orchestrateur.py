@@ -85,7 +85,9 @@ class Partie:
         if self.arreter:  # bouton « Quitter la partie » : on s'arrête dès que l'agent en cours a fini
             return
 
-        # 2. Le Joueur reçoit le plan (message entre agents) et joue un coup ; 3 essais si son coup est refusé
+        # 2. Le Joueur reçoit le plan (message entre agents) et joue un coup. Si son coup est refusé, il se
+        #    corrige lui-même dans sa propre boucle (agents/agent.py, FinSiReussi). Filet de sécurité : s'il
+        #    abandonne sans avoir joué (réponse en texte), l'orchestrateur le relance, 3 fois maximum.
         demi_coups = len(self.plateau.move_stack)
         message = f"Plan de ton stratège : {plan}\nJoue un coup qui suit ce plan."
         for _ in range(3):
@@ -94,7 +96,7 @@ class Partie:
             reponse = self.demander(joueur, message)
             if len(self.plateau.move_stack) > demi_coups or reponse is None:  # coup joué, ou LLM en panne
                 break
-            message = f"Plan de ton stratège : {plan}\nTon coup a été refusé ({reponse}). Joue un autre coup de la liste."
+            message = f"Plan de ton stratège : {plan}\nTu n'as pas encore joué ({reponse}). Joue un coup légal."
         if self.arreter:
             return
         if len(self.plateau.move_stack) == demi_coups:  # le Joueur n'a pas réussi : coup de secours

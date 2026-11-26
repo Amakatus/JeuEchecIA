@@ -72,4 +72,23 @@ bloc = [{"type": "text", "text": "Prendre le centre.", "extras": {"signature": "
 p.agents["stratege_blanc"].agent.invoke = lambda *args, **kwargs: {"messages": [AIMessage(content=bloc)]}
 assert p.agents["stratege_blanc"].executer("C'est ton tour.") == "Prendre le centre."
 
+# 9. Le Joueur se corrige LUI-MÊME : coup refusé → il lit l'erreur dans sa boucle et rejoue, sans l'orchestrateur
+from langchain_core.messages import ToolMessage  # noqa: E402
+
+class JoueurQuiSeTrompe(llm.FauxLLM):
+    def _repondre(self, messages):
+        if isinstance(messages[-1], ToolMessage) and messages[-1].name == "coups_legaux":
+            return llm._appel("jouer_coup", coup="Ke2")   # illégal au premier coup
+        return super()._repondre(messages)
+
+modele_reel = llm.modele
+llm.modele = lambda agent: JoueurQuiSeTrompe()
+p = Partie()
+llm.modele = modele_reel
+reponse = p.agents["joueur_blanc"].executer("Plan de ton stratège : prendre le centre. Joue un coup qui suit ce plan.")
+journal = [j["texte"] for j in p.journal if j["agent"] == "joueur_blanc"]
+assert reponse.startswith("Coup joué") and len(p.plateau.move_stack) == 1, (reponse, journal)
+assert "✗" in journal[1] and journal[2].endswith("✓"), journal   # coups_legaux ✓, jouer_coup ✗, jouer_coup ✓
+print("Auto-correction du Joueur OK :", " | ".join(journal))
+
 print("Tous les tests passent.")

@@ -47,7 +47,7 @@ L'**orchestrateur** (une boucle Python) donne la parole aux agents à tour de r�
 ```
 
 1. Le **Stratège** du camp qui joue regarde le plateau avec ses outils et répond par un plan (« Développe le cavalier et prépare le roque »).
-2. L'orchestrateur **transmet ce plan au Joueur**, qui choisit un coup dans la liste des coups légaux et le joue. Si le coup est refusé, l'orchestrateur lui redonne la main (3 essais). Ensuite, ou si l'IA ne répond pas (quota, réseau), l'orchestrateur joue un **coup de secours** au hasard.
+2. L'orchestrateur **transmet ce plan au Joueur**, qui choisit un coup et le joue. Si le coup est refusé, le Joueur lit l'erreur et **se corrige lui-même** en rejouant un autre coup. S'il abandonne sans jouer, l'orchestrateur le relance (3 fois) ; en dernier recours, ou si l'IA ne répond pas (quota, réseau), l'orchestrateur joue un **coup de secours** au hasard.
 3. Sur un moment fort (prise, échec, roque, promotion, fin de partie), le **Commentateur** est prévenu et commente.
 4. Au tour de l'autre camp. La partie s'arrête au mat, au pat, sur une nulle, ou après 100 coups (`MAX_COUPS` dans `.env`).
 
@@ -76,7 +76,7 @@ echecs-agents/
 ├── docs/
 │   ├── architecture.html  ← diagrammes pour la soutenance (ouvrir dans le navigateur)
 │   ├── presentation.html  ← diapos de la soutenance (← → pour avancer, N = notes dans une fenêtre à part)
-│   └── soutenance.md      ← 48 questions probables à l'oral, avec réponses et code à montrer
+│   └── soutenance.md      ← 50 questions probables à l'oral, avec réponses et code à montrer
 ├── backend/
 │   ├── main.py            ← serveur web (FastAPI)
 │   ├── orchestrateur.py   ← la boucle de jeu : passe la parole et les messages entre agents

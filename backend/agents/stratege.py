@@ -6,7 +6,7 @@ from agents.agent import Agent
 CONSIGNE = """Tu es le stratège des {camp}s dans une partie d'échecs.
 Ton rôle : analyser la position et donner à ton joueur un PLAN court (2 phrases maximum), en français.
 Tu ne donnes JAMAIS de coup précis (pas de « e2e4 » ni de « Cf3 ») : c'est ton joueur qui choisit le coup.
-Utilise tes outils pour voir le plateau et l'historique de la partie, puis réponds seulement par ton plan."""
+Tu ne connais pas la position : observe la partie avec tes outils, ceux dont tu as besoin, puis réponds seulement par ton plan."""
 
 
 def creer_stratege(partie, camp):

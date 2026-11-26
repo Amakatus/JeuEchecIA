@@ -150,23 +150,34 @@ alors « appelle `jouer_coup` avec `coup = "Nf3"` », LangChain exécute la fonc
 au LLM. C'est pour ça que les docstrings sont soignées : c'est le mode d'emploi lu par le LLM.
 
 ### 19. ⭐ Que se passe-t-il si le Joueur propose un coup illégal ?
+**Il se corrige lui-même**, dans sa propre boucle d'agent :
 1. `jouer_coup` (`agents/joueur.py`) attrape l'erreur de python-chess et renvoie un texte
-   « Erreur : coup illégal ou mal écrit : … » au lieu de planter ;
-2. le journal marque l'appel ✗ ;
-3. l'orchestrateur redonne la main au Joueur avec le message d'erreur (3 essais au total) ;
-4. après 3 refus, ou si le LLM ne répond plus, l'orchestrateur joue un coup légal au hasard
-   (« coup de secours », visible dans le journal) pour que la partie continue.
+   « Erreur : coup illégal ou mal écrit : Ke2. Choisis un autre coup. » au lieu de planter ;
+2. ce texte revient au LLM du Joueur (c'est un `ToolMessage`), qui le lit et rappelle `jouer_coup`
+   avec un autre coup. Le journal montre `jouer_coup(Ke2) ✗` puis `jouer_coup(c4) ✓` ;
+3. dès qu'un coup est accepté, le middleware `FinSiReussi` termine l'agent (question 21).
+
+Filets de sécurité, qui ne servent qu'en cas de problème : `recursion_limit` arrête un Joueur qui se
+trompe en boucle ; s'il abandonne sans jouer, l'orchestrateur le relance (3 fois) ; en dernier recours,
+ou si le LLM ne répond plus, l'orchestrateur joue un coup légal au hasard (« coup de secours », visible
+dans le journal). Le test 9 de `test_partie.py` vérifie l'auto-correction.
 
 ### 20. Pourquoi l'outil renvoie un texte « Erreur » au lieu de lever une exception ?
 Une exception dans un outil fait planter tout l'agent LangChain : il ne rattrape que les arguments mal
 formés. En renvoyant un texte, l'erreur devient une information que le LLM (ou l'orchestrateur) peut lire
 et corriger.
 
-### 21. C'est quoi `return_direct=True` ?
-Un outil marqué `return_direct=True` (`jouer_coup`, `afficher`, `parler`) **termine l'agent** dès qu'il
-est appelé : son résultat devient la réponse finale. Sans ça, le LLM ferait une requête de plus juste pour
-dire « j'ai joué ». On économise une requête par coup. Conséquence : l'agent s'arrête même si le coup est
-refusé, c'est pour ça que les nouveaux essais sont gérés par l'orchestrateur.
+### 21. ⭐ Comment un agent sait-il qu'il a fini ? (`return_direct` et `FinSiReussi`)
+Normalement, l'agent s'arrête quand le LLM répond sans appeler d'outil : ça coûte une requête de plus
+juste pour dire « j'ai joué ». Pour l'économiser :
+- `afficher` et `parler` (Commentateur) sont en **`return_direct=True`** : l'agent s'arrête dès qu'il les
+  appelle. Ces outils ne peuvent pas échouer, donc c'est sans risque.
+- `jouer_coup` peut échouer (coup illégal). Avec `return_direct`, l'agent s'arrêterait **même sur un
+  refus** et ne pourrait pas se corriger. On utilise donc notre middleware **`FinSiReussi`**
+  (`agents/agent.py`) : avant chaque appel au LLM, il regarde le dernier résultat d'outil ; si c'est un
+  `jouer_coup` réussi, il termine l'agent (`jump_to: "end"`), sinon il laisse le LLM lire l'erreur.
+
+Résultat : pas de requête inutile quand ça marche, et l'agent garde la main quand ça rate.
 
 ### 22. Comment vérifiez-vous qu'un coup est légal ?
 On ne le vérifie pas nous-mêmes : python-chess le fait. `jouer` (`orchestrateur.py`) essaie de lire le coup
@@ -188,9 +199,9 @@ une boucle (un graphe LangGraph) qui appelle le LLM, exécute les outils qu'il d
 résultats, et recommence jusqu'à une réponse finale. Sans LangChain, il faudrait coder cette boucle,
 le format des outils et chaque fournisseur à la main. LangChain était aussi demandé par le sujet.
 
-### 25. À quoi sert `recursion_limit=12` ?
-C'est le nombre maximum d'étapes de la boucle de l'agent (`Agent.executer`), soit environ 5 allers-retours
-LLM ↔ outil. Si un LLM tourne en rond (appelle `voir_plateau` sans fin), l'agent s'arrête avec une
+### 25. À quoi sert `recursion_limit=20` ?
+C'est le nombre maximum d'étapes de la boucle de l'agent (`Agent.executer`), soit environ 6 allers-retours
+LLM ↔ outil : assez pour que le Joueur se corrige 3 ou 4 fois. Si un LLM tourne en rond (appelle `voir_plateau` sans fin), l'agent s'arrête avec une
 erreur, rattrapée par l'orchestrateur, au lieu de vider le quota.
 
 ### 26. ⭐ Expliquez le middleware `Secours`.
@@ -307,7 +318,7 @@ chaque `ToolMessage` donne une ligne `voir_plateau() ✓`.
 |---|---|
 | le plan (Stratège) | l'ordre des tours : Stratège → Joueur → Commentateur |
 | quels outils consulter (ex. `historique()` ou pas) | les règles des échecs (python-chess) |
-| le coup joué (Joueur) | les 3 essais et le coup de secours |
+| le coup joué, et la correction d'un coup refusé (Joueur) | les filets de sécurité (relance, coup de secours) |
 | commenter avec `parler` ou `afficher`, et le texte | quand prévenir le Commentateur (moments forts) |
 
 Règle : **tout ce qui demande du jugement est fait par un agent, tout ce qui doit être fiable est codé**.
@@ -330,8 +341,10 @@ l'autonomie sur le contenu (plan, coup, commentaire), pas sur l'ordre.
 - Les agents **agissent** avec des outils sur un état réel (le plateau change), ils ne font pas que
   produire du texte.
 - Ils **décident** de leurs appels d'outils : le prompt ne dit pas quel coup jouer.
-- Ils **réagissent** au résultat de leurs actions : un coup refusé revient au Joueur avec le message
-  d'erreur, et il doit en choisir un autre.
+- Ils **réagissent** au résultat de leurs actions : un coup refusé revient au Joueur, **dans sa propre
+  boucle**, et c'est lui qui en choisit un autre (pas l'orchestrateur).
+- Leurs consignes donnent un **but**, pas une recette : on ne leur dit pas quels outils appeler, ni dans
+  quel ordre (`agents/*.py`, constante `CONSIGNE`).
 - Chaque agent a un **rôle et des droits différents** (outils séparés) : ce n'est pas le même LLM avec
   trois prompts.
 
@@ -352,7 +365,8 @@ liste : le Stratège qui tenterait `jouer_coup` recevrait une erreur.
 En quatre niveaux, du moins cher au plus réel :
 1. **`python test_partie.py`** (sans clé) : une partie complète avec `FauxLLM`, qui **appelle vraiment les
    outils** à travers LangChain. Vérifie la liste exacte des outils de chaque agent, le refus des coups
-   illégaux et des coups joués hors tour, les secours et l'arrêt de partie.
+   illégaux et des coups joués hors tour, l'**auto-correction du Joueur** (un coup refusé puis un coup
+   accepté, dans la même boucle d'agent), les secours et l'arrêt de partie.
 2. **`python liste_modeles.py --tester`** : teste chaque fournisseur **comme un agent** (un outil, puis une
    2ᵉ requête avec son résultat). C'est comme ça qu'on a trouvé le bug Gemini, qui n'apparaissait qu'à la
    2ᵉ requête (question 28).
@@ -370,10 +384,11 @@ au LLM en détail (tokens, temps, contenu).
 ### 46. Comment votre système résiste-t-il aux erreurs des agents ?
 Plusieurs couches, de la plus fine à la plus large :
 1. l'**outil** renvoie « Erreur : … » au lieu de planter (question 20) ;
-2. `recursion_limit=12` arrête un agent qui tourne en rond (question 25) ;
-3. chaque requête a un délai max de 60 s et 2 nouvelles tentatives (`creer_modele`, `llm.py`) ;
-4. le middleware **`Secours`** change de fournisseur si un LLM est en panne (question 26) ;
-5. l'**orchestrateur** redonne 3 essais au Joueur, puis joue un coup de secours (question 19).
+2. l'**agent se corrige lui-même** : il lit l'erreur et réessaie (question 19) ;
+3. `recursion_limit=20` arrête un agent qui tourne en rond (question 25) ;
+4. chaque requête a un délai max de 60 s et 2 nouvelles tentatives (`creer_modele`, `llm.py`) ;
+5. le middleware **`Secours`** change de fournisseur si un LLM est en panne (question 26) ;
+6. l'**orchestrateur** relance un Joueur qui abandonne, puis joue un coup de secours (question 19).
 
 La partie ne s'arrête jamais à cause d'un agent, et chaque incident est visible dans le journal.
 
@@ -389,3 +404,23 @@ Non, grâce au **principe du moindre privilège** : chaque agent n'a que les out
 outil fait une seule chose limitée. Le Commentateur ne peut que lire le dernier coup et afficher du texte ;
 le Joueur ne peut jouer que pour **son** camp (`jouer` refuse un coup hors tour) et seulement un coup
 légal. Le pire qu'un agent puisse faire : un mauvais coup, ou un commentaire raté.
+
+### 49. ⭐ Est-ce vraiment de l'agentique, ou une boucle Python qui appelle LangChain ?
+Les deux niveaux sont à distinguer :
+- **l'équipe** suit un déroulé fixe (Stratège → Joueur → Commentateur), écrit dans `tour()` : c'est un
+  *workflow*, voulu, car l'ordre est imposé par les règles des échecs et le sujet demande une
+  orchestration explicite ;
+- **chaque agent** est un vrai agent : il a un but (pas une recette), choisit ses outils et leurs
+  arguments, lit leurs résultats et **se corrige** (un coup refusé est rejoué par le Joueur lui-même).
+
+Preuves à montrer : le journal (`jouer_coup(Ke2) ✗` puis `jouer_coup(c4) ✓` sans intervention de
+l'orchestrateur), les consignes sans étapes numérotées, et le fait que deux LLM différents n'appellent pas
+les mêmes outils (le Stratège consulte parfois `historique()`, parfois non). Le code ne choisit jamais
+un coup ni un commentaire.
+
+### 50. Pourquoi avoir retiré les étapes numérotées des consignes ?
+Une consigne « 1. appelle `coups_legaux()`, 2. appelle `jouer_coup` » transforme l'agent en script : le
+LLM ne décide plus rien. Maintenant la consigne donne le **but** (« que ton camp ait joué un coup légal qui
+suit le plan ») et les outils se présentent eux-mêmes par leur docstring. L'agent peut par exemple jouer
+directement un coup évident sans demander la liste, ou la demander s'il hésite. Contrepartie : un LLM
+faible se trompe un peu plus souvent, d'où l'auto-correction et les filets de sécurité.

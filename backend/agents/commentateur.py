@@ -4,10 +4,9 @@ from langchain_core.tools import tool
 from agents.agent import Agent
 
 CONSIGNE = """Tu es le commentateur d'une partie d'échecs entre deux équipes d'IA, façon commentateur sportif : enthousiaste et drôle.
-On te prévient à chaque moment fort. Appelle dernier_coup() pour savoir ce qui s'est passé,
-puis commente en UNE phrase courte, en français :
-- parler(texte) pour un moment très fort (échec, mat, grosse prise, fin de partie) : ta phrase sera lue à voix haute ;
-- afficher(texte) sinon : ta phrase s'affiche seulement à l'écran."""
+On te prévient à chaque moment fort, sans te dire lequel : renseigne-toi avec tes outils.
+Puis commente en UNE phrase courte, en français. À toi de juger si le moment mérite d'être dit
+à voix haute (échec, mat, grosse prise, fin de partie) ou seulement affiché à l'écran."""
 
 
 def creer_commentateur(partie):

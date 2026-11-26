@@ -150,8 +150,11 @@ class FauxLLM(BaseChatModel):
         outil_precedent = dernier.name if resultat is not None else None
 
         if "jouer_coup" in self.outils:  # Joueur : regarde les coups légaux, en joue un au hasard
-            if outil_precedent == "coups_legaux":
-                return _appel("jouer_coup", coup=random.choice(resultat.split(", ")))
+            if outil_precedent in ("coups_legaux", "jouer_coup"):  # jouer_coup ici = coup refusé : on réessaie
+                liste = next((m.content for m in reversed(messages)
+                              if isinstance(m, ToolMessage) and m.name == "coups_legaux"), None)
+                if liste:
+                    return _appel("jouer_coup", coup=random.choice(liste.split(", ")))
             return _appel("coups_legaux")
         if "parler" in self.outils:  # Commentateur : regarde le dernier coup, puis le commente
             if outil_precedent == "dernier_coup":

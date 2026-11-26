@@ -119,9 +119,9 @@ code { font-family: var(--mono); font-size: 0.9em; }
       <text x="820" y="100" font-weight="600">2. Joueur → coup</text>
       <text x="980" y="100" font-weight="600">3. Commentateur</text>
       <text class="discret" x="660" y="120">plan en texte</text>
-      <text class="discret" x="820" y="120">3 essais maximum</text>
+      <text class="discret" x="820" y="120">se corrige seul</text>
       <text class="discret" x="980" y="120">si moment fort</text>
-      <text class="discret" x="660" y="154">fin : mat, nulle ou MAX_COUPS · 3 refus → coup de secours</text>
+      <text class="discret" x="660" y="154">fin : mat, nulle ou MAX_COUPS · Joueur bloqué → coup de secours</text>
 
       <line class="flux" x1="240" y1="70" x2="338" y2="70" marker-end="url(#m-flux)"/>
       <text class="discret" x="290" y="62" text-anchor="middle">nouvelle partie</text>
@@ -267,7 +267,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
       <line class="outil fort" x1="480" y1="366" x2="668" y2="366" marker-end="url(#s-outil)"/>
       <text class="t-outil mono" x="575" y="358" text-anchor="middle">jouer_coup("Nf3")</text>
       <line class="retour" x1="670" y1="404" x2="102" y2="404" marker-end="url(#s-retour)"/>
-      <text class="discret" x="385" y="396" text-anchor="middle">« Coup joué : Nf3 » (si refus : l'orchestrateur redonne la main au Joueur, 3 essais)</text>
+      <text class="discret" x="385" y="396" text-anchor="middle">« Coup joué : Nf3 » (si refus : le Joueur lit l'erreur et rejoue lui-même)</text>
 
       <!-- 3. Commentateur -->
       <line class="msg" x1="100" y1="452" x2="858" y2="452" marker-end="url(#s-msg)"/>
