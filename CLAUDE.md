@@ -10,7 +10,6 @@ Projet du cours d'IA avancée : une partie d'échecs **IA contre IA** jouée par
 - Les outils doivent agir sur l'application réelle (ici le plateau python-chess) : des actions « entièrement simulées » ne comptent pas. Le mode `mock` sert au développement, **la démo se fait avec de vrais LLM**.
 - Soutenance en binôme, 5 à 10 min : diagramme d'architecture, démo de bout en bout fiable, une limite + une piste d'amélioration.
 - Bonus facultatifs : serveur ou client **MCP**, **RAG** (base documentaire pour les agents). **Décision de l'utilisateur : pas de bonus.**
-- Préparation de l'oral : `docs/soutenance.md` (50 questions probables, réponses, code à montrer). À mettre à jour si le code change (noms de fichiers, outils, chiffres).
 
 ## Règle n°1 : c'est un projet MULTI-AGENT
 
@@ -65,7 +64,7 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 
 - Coût mesuré : ~4,5 à 5,5 requêtes par demi-coup (Stratège 2, Joueur 2, Commentateur ~0,35 en moyenne). Une partie complète (100 coups par camp) = 800 à 1 100 requêtes et 30 à 60 min : elle vide au moins un quota gratuit.
 - Pour la démo (5 à 10 min) : `MAX_COUPS=10` à `15`. Commentateur plutôt sur Groq ou Gemini : OpenRouter gratuit est souvent limité à ~50 requêtes par jour.
-- Remise à zéro des quotas (à vérifier, ça change) : par minute au bout d'une minute ; par jour vers 9 h (Gemini, minuit heure de Californie), en continu sur 24 h (Groq), vers 1 h (OpenRouter, minuit UTC). Ne pas faire de longue partie dans les 24 h avant la soutenance.
+- Remise à zéro des quotas (à vérifier, ça change) : par minute au bout d'une minute ; par jour vers 9 h (Gemini, minuit heure de Californie), en continu sur 24 h (Groq), vers 1 h (OpenRouter, minuit UTC).
 
 ## Stack
 
@@ -82,9 +81,8 @@ Clés gratuites obtenues : **gemini, groq, openrouter** (les autres sont payants
 ```
 echecs-agents/
   Projet_multiagents_LangChain.md  # sujet officiel du prof + grille de notation (prioritaire)
-  docs/architecture.html  # diagrammes pour la soutenance (vue d'ensemble + un tour de jeu), page autonome
-  docs/soutenance.md      # 50 questions probables à l'oral, avec réponses et code à montrer
-  docs/presentation.html  # diapos de la soutenance (5 min, style arcade pixel) : ← → pour avancer, N = notes, F = plein écran
+  docs/architecture.html  # diagrammes d'architecture (vue d'ensemble + un tour de jeu), page autonome
+  docs/presentation.html  # diapos de présentation (5 min, style arcade pixel) : ← → pour avancer, N = notes, F = plein écran
   README.md            # documentation pour l'équipe : stack, installation, lancement, dépannage
   backend/
     main.py            # FastAPI : POST /api/partie (nouvelle partie), POST /api/arreter (bouton « Quitter la partie »), GET /api/etat, sert le front
@@ -154,9 +152,7 @@ Après une modification de `.env`, relancer `uvicorn`.
 - [x] README de lancement pour l'équipe
 - [x] Partie courte (`MAX_COUPS`) et fournisseurs de secours (`FOURNISSEURS_SECOURS`)
 - [x] Tester avec les vraies clés (gemini, groq, openrouter) : les 3 marchent (modèles vérifiés avec `liste_modeles.py`)
-- [x] Diagramme d'architecture pour la soutenance : `docs/architecture.html` (ouvrir dans le navigateur), à mettre à jour si les agents ou leurs outils changent
+- [x] Diagramme d'architecture : `docs/architecture.html` (ouvrir dans le navigateur), à mettre à jour si les agents ou leurs outils changent
 - [x] Gemini corrigé (librairie de Google, signatures de pensée) ; 3 fournisseurs qui marchent en partie réelle
 - [x] Front-end refait : style arcade pixel, échiquier de taille fixe, bouton « Quitter la partie »
-- [x] Questions probables de la soutenance : `docs/soutenance.md`
-- [ ] Scénario de démo fiable (`.env` de démo, déroulé minuté, qui dit quoi)
 - [ ] Stockfish pour `analyser_position()` (optionnel)
